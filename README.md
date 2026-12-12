@@ -1,0 +1,34 @@
+# Ccoup ("C soup")
+
+Piece 1: a FUSE view of a naked Ccoup project.
+
+    make                      # needs libfuse3-dev
+    ./ccoup <project-dir> <mountpoint>
+    fusermount3 -u <mountpoint>
+    make test
+
+## Project layout
+
+    include/<project_name>/*.h   one header per declaration
+    src/managed/*                one declaration per file:
+                                 non-static function or global = .c,
+                                 static function = .h
+    src/unmanaged/*              anything
+    Makefile                     compiles every .c under src/ into one executable
+
+Declaration file names are `<namespace>_<name>.<ext>`, namespace one of
+`struct`, `enum`, `typedef`, `global`, `function`. Files start with
+`// ccoup` comments for directives (none are defined yet).
+
+## Mount
+
+Everything in the project is passed through read/write. Added on top:
+
+    /query/prefix/<prefix>.c   read-only; every declaration in include/*/ and
+                               src/managed/ whose name starts with <prefix>,
+                               concatenated, each preceded by `// ccoup from: <path>`
+
+The prefix matches the C name, not the file name: `vec_.c` gives `vec_push`
+but not `struct vec`; `vec.c` gives both. The query is regenerated on every open.
+
+See `example/demo` for a sample project.

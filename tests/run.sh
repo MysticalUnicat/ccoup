@@ -1,0 +1,37 @@
+#!/bin/sh
+# Mounts example/demo, checks passthrough, the prefix query, and the build.
+set -eu
+here=$(cd "$(dirname "$0")/.." && pwd)
+work=$(mktemp -d)
+cp -r "$here/example/demo" "$work/proj"
+mkdir "$work/mnt"
+"$here/ccoup" "$work/proj" "$work/mnt"
+trap 'fusermount3 -u "$work/mnt" 2>/dev/null || umount "$work/mnt"; rm -rf "$work"' EXIT
+m=$work/mnt
+fail() { echo "FAIL: $*"; exit 1; }
+
+ls "$m" | grep -qx query || fail "query not listed at root"
+ls "$m/query" | grep -qx prefix || fail "prefix not listed"
+cmp "$m/src/managed/function_vec_push.c" "$work/proj/src/managed/function_vec_push.c" || fail passthrough
+
+q=$m/query/prefix/vec_.c
+grep -q '^// ccoup query: prefix vec_ (5 declarations)' "$q" || { cat "$q"; fail "vec_ count"; }
+grep -q 'struct vec {' "$q" && fail "struct vec should not match vec_"
+grep -q '(6 declarations)' "$m/query/prefix/vec.c" || fail "vec count"
+grep -q 'struct vec {' "$m/query/prefix/vec.c" || fail "struct missing from vec"
+grep -q 'static void vec_grow' "$q" || fail "static fn missing from vec_"
+grep -q 'say_hello' "$q" && fail "say_hello leaked into vec_"
+[ "$(stat -c %s "$q")" -eq "$(cat "$q" | wc -c)" ] || fail "size mismatch"
+grep -q '(0 declarations)' "$m/query/prefix/nothing_.c" || fail "empty query"
+grep -q '(9 declarations)' "$m/query/prefix/.c" 2>/dev/null && fail "'.c' should not be a query"
+( echo x > "$q" ) 2>/dev/null && fail "query writable"
+
+# Edits through the mount reach the project and show up in queries.
+printf '// ccoup\nint vec_extra;\n' > "$m/src/managed/global_vec_extra.c"
+[ -f "$work/proj/src/managed/global_vec_extra.c" ] || fail "create passthrough"
+grep -q 'int vec_extra' "$q" || fail "query not live"
+rm "$m/src/managed/global_vec_extra.c"
+
+make -s -C "$m" >/dev/null
+"$m/demo" | grep -q 'len=10 pushes=10' || fail "demo output"
+echo "all tests passed"
