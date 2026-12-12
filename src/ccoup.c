@@ -22,6 +22,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <sys/time.h>
 #include <time.h>
@@ -112,7 +113,7 @@ static int scan_dir(struct decls *out, const char *dir, int in_src,
         int ns = namespace_of(e->d_name, &name);
         if (ns < 0 || !dot || (strcmp(dot, ".c") && strcmp(dot, ".h")))
             continue;
-        if (strncmp(name, prefix, strlen(prefix)) != 0)
+        if (strncasecmp(name, prefix, strlen(prefix)) != 0)
             continue;
         if (out->n == out->cap) {
             size_t cap = out->cap ? out->cap * 2 : 32;

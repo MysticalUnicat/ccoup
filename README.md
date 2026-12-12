@@ -28,7 +28,7 @@ Everything in the project is passed through read/write. Added on top:
                                src/managed/ whose name starts with <prefix>,
                                concatenated, each preceded by `// ccoup from: <path>`
 
-The prefix matches the C name, not the file name: `vec_.c` gives `vec_push`
+The prefix matches the C name in every namespace (not the file name), ignoring case: `vec_.c` gives `vec_push`
 but not `struct vec`; `vec.c` gives both. The query is regenerated on every open.
 
 See `example/demo` for a sample project.
