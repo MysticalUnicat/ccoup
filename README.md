@@ -9,6 +9,7 @@ Piece 1: a FUSE view of a naked Ccoup project.
 
     ./ccoup decls <project-dir> <file> [-D...]   # list the declarations in a file
     ./ccoup deps <project-dir> <file> [-D...]    # list what a file uses
+    ./ccoup includes <project-dir> <file> [-D...]  # work out a file's #include lines
 
 `decls` parses the file, given relative to the project, with MIR's C front end
 (in `src/unmanaged/mir`) and prints one line per declaration in it:
@@ -28,7 +29,27 @@ Names declared nowhere are listed first, as `unknown <name>`. System headers are
 shown as `<path>`. That is where the name really is declared, which is not always
 the header to include: `ENOMEM` is in `<asm-generic/errno-base.h>`.
 
-Both take `-D<name>[=<value>]` options for macros the project is compiled with.
+`includes` works out the `#include` lines a file needs from the names in it, so
+the file does not have to have any:
+
+    $ ./ccoup includes example/demo src/managed/function_vec_grow.h
+    #include <stdlib.h>
+    #include "demo/struct_vec.h"
+
+A name that the file does not declare itself is looked for in this order:
+
+1. managed declarations, by file name: a call of `foo` means `function_foo.h`, or
+   else `global_foo.h`; `foo` alone is the other way around; a type is
+   `typedef_foo.h`, `struct_foo.h` and so on; constants are looked for in all
+   managed enums
+2. system names: C11, POSIX and common Linux ones, about 1600, are built in (see
+   `src/managed/global_system_headers.c`)
+3. headers in `src/unmanaged/`
+
+Other headers, such as a library's `<fuse3/fuse.h>`, must be included by hand and
+are kept. If there are none, names found nowhere are reported.
+
+All of these take `-D<name>[=<value>]` options for macros the project is compiled with.
 
 ## Project layout
 

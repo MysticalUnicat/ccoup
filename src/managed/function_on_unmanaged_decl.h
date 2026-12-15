@@ -1,6 +1,7 @@
 // ccoup
 #pragma once
 #include <errno.h>
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -11,6 +12,7 @@ static void on_unmanaged_decl(void *arg, const struct parsed_decl *d)
 {
     struct unmanaged *u = arg;
     if (u->rc || !d->is_definition || !d->name ||
+        strcmp(d->type, "enumerator") == 0 ||
         strncasecmp(d->name, u->prefix, strlen(u->prefix)) != 0)
         return;
     /* `int a, b;` is shown once. Declarations arrive in file order. */

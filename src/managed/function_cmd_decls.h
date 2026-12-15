@@ -1,5 +1,6 @@
 // ccoup
 #pragma once
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 #include "ccoup/function_parse_file.h"

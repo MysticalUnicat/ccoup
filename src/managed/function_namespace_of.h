@@ -1,5 +1,6 @@
 // ccoup
 #pragma once
+#include <stddef.h>
 #include <string.h>
 #include "ccoup/global_namespaces.h"
 /* Index of the namespace a file name starts with, or -1. */

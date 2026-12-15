@@ -1,5 +1,6 @@
 // ccoup
 #pragma once
+#include <stddef.h>
 #include <string.h>
 /* If path is inside dir, return the rest of it, else NULL. */
 static const char *skip_dir(const char *path, const char *dir)

@@ -3,6 +3,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,6 +16,7 @@
 #include "function_discard.h"
 #include "function_next_char.h"
 #include "function_on_declaration.h"
+#include "function_on_free_name.h"
 #include "function_on_reference.h"
 #include "function_read_file.h"
 int parse_file(const char *project, const char *file,
@@ -33,7 +35,8 @@ int parse_file(const char *project, const char *file,
     struct buf text = {0};
     int rc = buf_str(&text, ""); /* not NULL, even for an empty file */
     if (!rc)
-        rc = read_file(&text, AT_FDCWD, path);
+        rc = options->text ? buf_str(&text, options->text)
+                           : read_file(&text, AT_FDCWD, path);
     struct c2mir_macro_command *macros =
         calloc(options->n_defines + 1, sizeof *macros);
     if (!macros && !rc)
@@ -65,8 +68,12 @@ int parse_file(const char *project, const char *file,
             .deplist_user_data = options->arg,
             .declaration = options->decl ? on_declaration : NULL,
             .declaration_user_data = &r,
-            .reference = options->ref ? on_reference : NULL,
+            .reference = options->ref || options->free_name ? on_reference : NULL,
             .reference_user_data = &r,
+            .free_name = options->free_name ? on_free_name : NULL,
+            .free_name_user_data = &r,
+            .typedef_name_p = options->is_typedef,
+            .typedef_name_user_data = options->arg,
         };
         const char *s = text.data;
         MIR_context_t ctx = MIR_init();

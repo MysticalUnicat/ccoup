@@ -2,6 +2,7 @@
 #pragma once
 #include <errno.h>
 #include <fuse3/fuse.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 #include <sys/types.h>

@@ -13,6 +13,10 @@ static void on_reference(void *arg, const struct c2mir_ref *ref)
      * names written in the file are its own business. */
     if (strcmp(ref->fname, r->path) != 0 || !has_word(r->text, ref->name))
         return;
+    if (r->options->free_name && ref->kind == C2MIR_REF_MACRO)
+        r->options->free_name(r->options->arg, "macro", ref->name);
+    if (!r->options->ref)
+        return;
     struct parsed_ref out = {
         .type = ref_type_names[ref->kind],
         .name = ref->tag ? ref->tag : ref->name,

@@ -1,5 +1,6 @@
 // ccoup
 #pragma once
+#include <stddef.h>
 #include <string.h>
 /* Sort lines of "ccoup deps": unknown names, the project's own, the system's. */
 static int ref_cmp(const void *a, const void *b)

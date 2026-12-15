@@ -1,5 +1,6 @@
 // ccoup
 #pragma once
+#include <stddef.h>
 #include <string.h>
 #include "ccoup/enum_vkind.h"
 /* For V_PREFIX_FILE, copies the prefix into prefix[]. */

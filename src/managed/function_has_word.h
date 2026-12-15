@@ -1,6 +1,7 @@
 // ccoup
 #pragma once
 #include <ctype.h>
+#include <stddef.h>
 #include <string.h>
 /* Whether text contains word, and not just as part of a longer name. */
 static int has_word(const char *text, const char *word)

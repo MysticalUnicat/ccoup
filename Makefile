@@ -29,6 +29,8 @@ test: ccoup
 	sh tests/run.sh
 	sh tests/decls.sh
 	sh tests/deps.sh
+	sh tests/includes.sh
+	sh tests/system.sh
 	sh tests/self.sh
 
 clean:

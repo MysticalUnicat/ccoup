@@ -18,15 +18,13 @@ for f in "$here"/src/managed/*.[ch] "$here"/include/ccoup/*.h; do
     [ "$got" = "$want" ] || fail "${f#"$here"/}: $got"
 done
 
-# Each file includes exactly the project headers that declare what it uses.
+# Their #include lines are the ones Ccoup works out, and nothing is unknown.
 for f in "$here"/src/managed/*.[ch] "$here"/include/ccoup/*.h; do
-    name=$(basename "${f%.*}")
-    deps=$("$here/ccoup" deps "$here" "${f#"$here"/}" $flags) || fail "deps of $name"
-    echo "$deps" | grep '^unknown' && fail "$name uses unknown names"
-    echo "$deps" | grep -v '<' | cut -d' ' -f3 | grep . | sort -u > "$used" || true
-    sed -n 's/^#include "\(.*\)"/\1/p' "$f" | grep -vx "ccoup/$name.h" |
-        sed 's,^ccoup/,include/&,; s,^\.\./,src/,; s,^function_,src/managed/&,' |
-        sort -u | diff - "$used" || fail "includes of $name"
+    name=${f#"$here"/}
+    "$here/ccoup" includes "$here" "$name" $flags > "$used" || fail "includes of $name"
+    grep '^#include' "$f" | diff - "$used" || fail "includes of $name"
+    "$here/ccoup" deps "$here" "$name" $flags > "$used" || fail "deps of $name"
+    grep '^unknown' "$used" && fail "$name uses unknown names"
 done
 
 cat "$q/buf_.c" > /dev/null # parses all of MIR once

@@ -1,6 +1,7 @@
 // ccoup
 #pragma once
 #include <ctype.h>
+#include <stddef.h>
 #include <string.h>
 /* If s starts with word (as a whole word), return what follows, else NULL. */
 static const char *skip_word(const char *s, const char *end, const char *word)

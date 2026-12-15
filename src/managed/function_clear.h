@@ -1,5 +1,6 @@
 // ccoup
 #pragma once
+#include <stddef.h>
 #include <stdlib.h>
 #include "ccoup/struct_entry.h"
 static void clear(struct entry *e)

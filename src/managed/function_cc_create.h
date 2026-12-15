@@ -4,7 +4,7 @@
 #include <fcntl.h>
 #include <fuse3/fuse.h>
 #include <stdint.h>
-#include <sys/stat.h>
+#include <sys/types.h>
 #include "ccoup/global_root_fd.h"
 #include "function_is_under_query.h"
 #include "function_rel.h"

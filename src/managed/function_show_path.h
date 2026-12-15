@@ -1,9 +1,9 @@
 // ccoup
 #pragma once
 #include <limits.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 #include "ccoup/global_system_dirs.h"
 #include "function_skip_dir.h"
 /* Write path relative to the project, or as <path> for a system header. */

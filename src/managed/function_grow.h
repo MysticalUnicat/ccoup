@@ -1,5 +1,6 @@
 // ccoup
 #pragma once
+#include <stddef.h>
 #include <stdlib.h>
 /* Make room for one more element. */
 static int grow(void **v, size_t n, size_t *cap, size_t size)

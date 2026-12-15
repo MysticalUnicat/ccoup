@@ -1,5 +1,6 @@
 // ccoup
 #pragma once
+#include <stddef.h>
 #include <string.h>
 #include "ccoup/struct_buf.h"
 #include "function_buf_add.h"
