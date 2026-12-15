@@ -9,3 +9,4 @@ AlignConsecutiveMacros: true
 AlignArrayOfStructures: Left
 AllowShortEnumsOnASingleLine: false
 SortIncludes: Never
+CommentPragmas: '^ ccoup'
