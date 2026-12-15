@@ -8,4 +8,7 @@ struct ccoup_view_block {
     char *type, *name; /* name is NULL if unmanaged */
     char *path;
     int first, last; /* lines, if unmanaged */
+    int is_target;   /* a depends_on view is about it: leaving it out removes it */
+    /* What its files were before it was removed, in case it comes back. */
+    char *removed, *removed_header;
 };

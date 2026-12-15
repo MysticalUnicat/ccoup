@@ -186,6 +186,9 @@ changed are written, and their `#include` lines are worked out again.
   The module can be left out of the marker where it is clear: in `/src/<module>.c`, or
   if there is only one module.
 - Removing a declaration from the view does nothing. Delete its files to delete it.
+- The exception is the declaration that a `depends_on` view is about: leaving that out
+  removes it. So replacing a name everywhere in `depends_on/<name>.c`, markers included,
+  renames it. If it is in a later save of the same view, it is put back as it was.
 - Unmanaged code replaces the lines it was read from.
 - Code with errors is saved too, and keeps the `#include` lines it had. The errors
   are in the view the next time it is read, as `// ccoup error` lines, which are
@@ -193,6 +196,9 @@ changed are written, and their `#include` lines are worked out again.
 
 A save is refused as a whole, and changes nothing, if it makes no sense: two
 definitions below one marker, for example, or a name that is already taken.
+
+A rename still misses what a view does not show: macros, and prototypes written by hand
+in unmanaged files.
 
 ### More than one view
 

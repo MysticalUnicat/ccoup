@@ -14,6 +14,7 @@
 #include "function_ccoup_append_errors.h"
 #include "function_ccoup_buf_printf.h"
 #include "function_ccoup_buf_str.h"
+#include "function_ccoup_is_view_target.h"
 #include "function_ccoup_read_file.h"
 #include "function_ccoup_visible_end.h"
 /* Add a managed declaration to a view: "// ccoup <module> <type> <name>" and
@@ -41,7 +42,7 @@ static int ccoup_append_decl(struct ccoup_view *v, const struct ccoup_node *x)
         text.data[ccoup_visible_end(text.data, text.len)] = '\0';
         rc = ccoup_add_block(v, &(struct ccoup_view_block){
             .marker = marker, .text = text.data, .type = x->type, .name = x->name,
-            .path = x->path,
+            .path = x->path, .is_target = ccoup_is_view_target(v, x->name),
         });
     }
     if (!rc)

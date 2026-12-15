@@ -4,7 +4,9 @@
 #include <limits.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <time.h>
 #include <unistd.h>
+#include "ccoup/global_ccoup_last_change.h"
 #include "ccoup/global_ccoup_root_fd.h"
 #include "ccoup/struct_ccoup_change.h"
 #include "ccoup/struct_ccoup_change_list.h"
@@ -36,5 +38,6 @@ static int ccoup_apply_changes(const struct ccoup_change_list *plan)
         if (!plan->v[i].text && unlinkat(ccoup_root_fd, plan->v[i].path, 0) != 0 &&
             errno != ENOENT)
             rc = -errno;
+    clock_gettime(CLOCK_REALTIME, &ccoup_last_change);
     return rc;
 }

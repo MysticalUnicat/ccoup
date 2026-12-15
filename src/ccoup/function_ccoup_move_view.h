@@ -53,6 +53,7 @@ static int ccoup_move_view(struct ccoup_view *v, const struct ccoup_edit *manage
             });
     ccoup_free_files(v);
     for (size_t i = 0; !rc && i < v->n_blocks; i++)
-        rc = ccoup_add_file(v, v->blocks[i].path);
+        if (!v->blocks[i].removed)
+            rc = ccoup_add_file(v, v->blocks[i].path);
     return rc;
 }

@@ -45,7 +45,7 @@ static int ccoup_plan_promotion(const struct ccoup_node *x, const char *module,
     snprintf(marker, sizeof marker, "%s %s %s", module, x->type, x->name);
     struct ccoup_edit e = {.marker = marker, .text = text};
     if (!rc)
-        rc = ccoup_plan_managed(&e, 1, plan, &errors, why);
+        rc = ccoup_plan_managed(&e, 1, 0, plan, &errors, why);
     const struct ccoup_change *header =
         e.header[0] ? ccoup_change_find(plan, e.header) : NULL;
     if (!rc && (errors.len || (header && !header->text))) {

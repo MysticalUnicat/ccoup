@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include <sys/stat.h>
 #include <time.h>
+#include "ccoup/global_ccoup_last_change.h"
 #include "ccoup/struct_ccoup_entry.h"
 #include "function_ccoup_seconds.h"
 static int ccoup_is_current(const struct ccoup_entry *e)
@@ -13,7 +14,8 @@ static int ccoup_is_current(const struct ccoup_entry *e)
         const struct stat *a = &e->deps[i].st;
         struct stat b;
         if (a->st_ino == 0) { /* a missing header: look again now and then */
-            if (ccoup_seconds(e->parsed, now) > 2 || ccoup_seconds(e->parsed, now) < 0)
+            if (ccoup_seconds(e->parsed, ccoup_last_change) >= 0 ||
+                ccoup_seconds(e->parsed, now) > 2 || ccoup_seconds(e->parsed, now) < 0)
                 return 0;
             continue;
         }

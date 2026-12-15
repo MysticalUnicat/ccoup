@@ -22,12 +22,14 @@
 #include "function_ccoup_is_module.h"
 #include "function_ccoup_is_taken.h"
 #include "function_ccoup_place_edit.h"
+#include "function_ccoup_plan_removal.h"
 #include "function_ccoup_read_file.h"
 #include "function_ccoup_refresh_includes.h"
 #include "function_ccoup_start_edit.h"
-/* Plan the files for the edits of managed declarations. errors gets the errors
- * in the code of each edit. */
-static int ccoup_plan_managed(struct ccoup_edit *edits, size_t n,
+/* Plan the files for the edits of managed declarations. After the n edits that
+ * have a text come n_removed that do not. errors gets the errors in the code of
+ * each edit. */
+static int ccoup_plan_managed(struct ccoup_edit *edits, size_t n, size_t n_removed,
                               struct ccoup_change_list *plan, struct ccoup_buf *errors,
                               struct ccoup_buf *reason)
 {
@@ -53,6 +55,11 @@ static int ccoup_plan_managed(struct ccoup_edit *edits, size_t n,
     }
     ccoup_free_change_list(plan);
 
+    for (size_t i = n; !rc && i < n + n_removed; i++) {
+        rc = ccoup_plan_removal(&edits[i], plan);
+        if (!rc && !ccoup_add_string(&names, &n_names, &cap_names, edits[i].old->name))
+            rc = -ENOMEM;
+    }
     for (size_t i = 0; !rc && i < n; i++) {
         struct ccoup_edit *e = &edits[i];
         if (ccoup_is_taken(e)) {

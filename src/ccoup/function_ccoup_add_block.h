@@ -15,7 +15,7 @@ static int ccoup_add_block(struct ccoup_view *v, const struct ccoup_view_block *
         .type = b->type ? strdup(b->type) : NULL,
         .name = b->name ? strdup(b->name) : NULL,
         .path = b->path ? strdup(b->path) : NULL,
-        .first = b->first, .last = b->last,
+        .first = b->first, .last = b->last, .is_target = b->is_target,
     };
     if (!c.marker || !c.text || (b->type && !c.type) || (b->name && !c.name) ||
         (b->path && !c.path) ||

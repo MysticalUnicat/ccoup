@@ -31,6 +31,7 @@ test: ccoup
 	sh tests/query.sh
 	sh tests/new.sh
 	sh tests/modules.sh
+	sh tests/remove.sh
 	sh tests/promote.sh
 	sh tests/decls.sh
 	sh tests/deps.sh
