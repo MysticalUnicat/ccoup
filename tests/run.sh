@@ -33,7 +33,91 @@ grep -qx '// ccoup global vec_pushes' "$q" || fail "global marker"
 [ "$(grep -c '^// ccoup function vec_push$' "$q")" -eq 1 ] || fail "function shown twice"
 [ "$(grep -c '^// ccoup global vec_pushes$' "$q")" -eq 1 ] || fail "global shown twice"
 grep -q '^extern\|^void vec_push(.*;' "$q" && fail "forward declaration in view"
-grep -q '(0 declarations)' "$m/query/prefix/say_hello.c" || fail "lone forward declaration in view"
+
+# Unmanaged definitions are found by parsing.
+view() { # view <prefix> <expected output>
+    printf '%s\n' "$2" | diff -u - "$m/query/prefix/$1.c" || fail "view $1"
+}
+view say_hello '// ccoup query: prefix say_hello (1 declarations)
+
+// ccoup unmanaged function hello.c:3-hello.c:3
+void say_hello(void) { puts("hello from unmanaged"); }'
+um=$work/proj/src/unmanaged
+mkdir -p "$um/sub"
+cat > "$um/sub/zed.c" <<'END'
+#include "demo/struct_vec.h"
+extern int zed_fwd;
+/* not part of the range */
+static int
+zed_fn(struct vec *v)
+{
+    return (int)v->len;
+}
+int zed_a, zed_b;
+int other, zed_c = 1;
+#include "../end.h"
+int zed_macro(void) { END_MACRO
+END
+printf '#define END_MACRO \\\n  return 0; \\\n  }\n' > "$um/end.h"
+printf 'struct zed { int x; };' > "$um/a.h"
+view zed '// ccoup query: prefix zed (5 declarations)
+
+// ccoup unmanaged struct a.h:1-a.h:1
+struct zed { int x; };
+
+// ccoup unmanaged function sub/zed.c:4-sub/zed.c:8
+static int
+zed_fn(struct vec *v)
+{
+    return (int)v->len;
+}
+
+// ccoup unmanaged global sub/zed.c:9-sub/zed.c:9
+int zed_a, zed_b;
+
+// ccoup unmanaged global sub/zed.c:10-sub/zed.c:10
+int other, zed_c = 1;
+
+// ccoup unmanaged function sub/zed.c:12-sub/zed.c:12
+int zed_macro(void) { END_MACRO'
+printf 'int bad_before;\nint bad bad;\nint bad_after;\n' > "$um/bad.c"
+view bad '// ccoup query: prefix bad (2 declarations)
+
+// ccoup unparsed bad.c
+
+// ccoup unmanaged global bad.c:1-bad.c:1
+int bad_before;
+
+// ccoup unmanaged global bad.c:3-bad.c:3
+int bad_after;'
+pids=
+for i in 1 2 3 4 5 6 7 8; do
+    (for j in 1 2 3 4 5; do cat "$m/query/prefix/zed.c"; done | grep -c '^// ccoup unmanaged' | grep -qx 25) &
+    pids="$pids $!"
+done
+for p in $pids; do wait "$p" || fail "concurrent reads"; done
+
+# Results are cached, but follow changes to a file and to its headers.
+printf '#include "h.h"\nint T1(void) { return 0; }\n' > "$um/cached.c"
+printf '#define T1 cache_one\n' > "$um/h.h"
+sleep 0.2
+for name in cache_one cache_two cache_six; do
+    printf "#define T1 $name\n" > "$um/h.h"
+    grep -q '(1 declarations)' "$m/query/prefix/$name.c" || fail "stale header ($name)"
+    sleep 0.2
+    grep -q '(1 declarations)' "$m/query/prefix/$name.c" || fail "lost $name"
+done
+printf '\nint cache_new;\n' > "$um/cached.c"
+grep -q 'cached.c:2-cached.c:2' "$m/query/prefix/cache_new.c" || fail "stale file"
+grep -q '(0 declarations)' "$m/query/prefix/cache_six.c" || fail "stale declaration"
+printf '#include "late.h"\nint cache_late;\n' > "$um/cached.c"
+grep -q 'unparsed cached.c' "$m/query/prefix/cache_late.c" || fail "missing header not reported"
+: > "$um/late.h"
+sleep 2.2
+grep -q 'unparsed cached.c' "$m/query/prefix/cache_late.c" && fail "late header not noticed"
+rm "$um/cached.c" "$um/h.h" "$um/late.h"
+rm "$um/bad.c" "$um/a.h" "$um/end.h" "$um/sub/zed.c"
+rmdir "$um/sub"
 grep -qx '// ccoup struct vec' "$m/query/prefix/vec.c" || fail "struct marker"
 grep -q '#include\|#pragma once\|ccoup from:' "$m/query/prefix/vec.c" && fail "plumbing in view"
 grep -qx '// ccoup' "$m/query/prefix/vec.c" && fail "empty ccoup line in view"

@@ -7,13 +7,16 @@ MIR := third_party/mir
 MIR_CFLAGS := $(CFLAGS) -std=gnu11 -fsigned-char -w -Wno-psabi -I$(MIR)
 MIR_FILES := $(shell find $(MIR) -name '*.[ch]')
 
-OBJS := build/ccoup.o build/parse.o build/mir.o build/c2mir.o
+OBJS := build/ccoup.o build/parse.o build/decl_cache.o build/mir.o build/c2mir.o
 
 ccoup: $(OBJS)
-	$(CC) $(CFLAGS) -o $@ $(OBJS) $(FUSE_LIBS) -lm
+	$(CC) $(CFLAGS) -o $@ $(OBJS) $(FUSE_LIBS) -lpthread -lm
 
-build/ccoup.o: src/ccoup.c src/parse.h | build
+build/ccoup.o: src/ccoup.c src/parse.h src/decl_cache.h | build
 	$(CC) $(CFLAGS) $(FUSE_CFLAGS) -c -o $@ $<
+
+build/decl_cache.o: src/decl_cache.c src/decl_cache.h src/parse.h | build
+	$(CC) $(CFLAGS) -c -o $@ $<
 
 build/parse.o: src/parse.c src/parse.h $(MIR)/c2mir/c2mir.h $(MIR)/mir.h | build
 	$(CC) $(CFLAGS) -isystem $(MIR) -c -o $@ $<

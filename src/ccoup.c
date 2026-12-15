@@ -12,7 +12,8 @@
  *
  * A declaration lives in a file named <namespace>_<name>.<ext>, where the
  * namespace is struct, enum, function, global or typedef. Declarations are
- * found in include/<project_name>/ and src/managed/.
+ * found in include/<project_name>/ and src/managed/. Their file names are
+ * trusted; files under src/unmanaged/ are parsed to find what they define.
  */
 #define FUSE_USE_VERSION 31
 #define _GNU_SOURCE
@@ -29,6 +30,7 @@
 #include <sys/time.h>
 #include <time.h>
 #include <unistd.h>
+#include "decl_cache.h"
 #include "parse.h"
 
 static int root_fd = -1;
@@ -294,10 +296,125 @@ static int append_decl(struct buf *out, const struct decl *d)
     return rc;
 }
 
+/* ---------- unmanaged code ---------- */
+
+#define UNMANAGED "src/unmanaged"
+
+/* Lines of an unmanaged file that define one or more matching names. */
+struct range {
+    const char *type;
+    int first, last;
+};
+
+struct unmanaged {
+    const char *prefix;
+    struct buf text;   /* what the view shows */
+    size_t n;          /* declarations in text */
+    struct range *v;   /* in the file being scanned */
+    size_t n_v, cap;
+    int rc;
+};
+
+static void on_unmanaged_decl(void *arg, const struct parsed_decl *d)
+{
+    struct unmanaged *u = arg;
+    if (u->rc || !d->is_definition || !d->name ||
+        strncasecmp(d->name, u->prefix, strlen(u->prefix)) != 0)
+        return;
+    /* `int a, b;` is shown once. Declarations arrive in file order. */
+    if (u->n_v && u->v[u->n_v - 1].first == d->first_line &&
+        u->v[u->n_v - 1].last == d->last_line)
+        return;
+    if (u->n_v == u->cap) {
+        size_t cap = u->cap ? u->cap * 2 : 16;
+        struct range *v = realloc(u->v, cap * sizeof *v);
+        if (!v) {
+            u->rc = -ENOMEM;
+            return;
+        }
+        u->v = v;
+        u->cap = cap;
+    }
+    u->v[u->n_v++] = (struct range){d->type, d->first_line, d->last_line};
+}
+
+/* Append lines first to last (from 1) of text. */
+static int append_lines(struct buf *out, const struct buf *text, int first, int last)
+{
+    const char *s = text->data, *end = s + text->len, *start = end;
+    for (int line = 1; s < end && line <= last; line++) {
+        const char *nl = memchr(s, '\n', (size_t)(end - s));
+        if (line == first)
+            start = s;
+        s = nl ? nl + 1 : end;
+    }
+    int rc = start < s ? buf_add(out, start, (size_t)(s - start)) : 0;
+    if (!rc && out->data[out->len - 1] != '\n')
+        rc = buf_str(out, "\n");
+    return rc;
+}
+
+/* path is relative to the project root. */
+static int scan_unmanaged_file(struct unmanaged *u, const char *path)
+{
+    const char *shown = path + strlen(UNMANAGED "/");
+    char project[64], line[3 * PATH_MAX];
+    struct buf text = {0};
+
+    /* Through root_fd, so this works even when mounted over the project. */
+    snprintf(project, sizeof project, "/proc/self/fd/%d", root_fd);
+    u->n_v = 0;
+    int bad = cached_decls(project, path, on_unmanaged_decl, u);
+    int rc = u->rc;
+    if (!rc && bad) {
+        snprintf(line, sizeof line, "\n// ccoup unparsed %s\n", shown);
+        rc = buf_str(&u->text, line);
+    }
+    if (!rc && u->n_v)
+        rc = read_file(&text, path);
+    for (size_t i = 0; !rc && i < u->n_v; i++) {
+        const struct range *r = &u->v[i];
+        snprintf(line, sizeof line, "\n// ccoup unmanaged %s %s:%d-%s:%d\n",
+                 r->type, shown, r->first, shown, r->last);
+        if (!(rc = buf_str(&u->text, line)))
+            rc = append_lines(&u->text, &text, r->first, r->last);
+        u->n++;
+    }
+    free(text.data);
+    return rc;
+}
+
+/* Scan every .c and .h under dir, in name order. */
+static int scan_unmanaged_dir(struct unmanaged *u, const char *dir)
+{
+    struct dirent **list;
+    int n = scandirat(root_fd, dir, &list, NULL, alphasort), rc = 0;
+    if (n < 0)
+        return errno == ENOENT ? 0 : -errno;
+    for (int i = 0; i < n; i++) {
+        const char *name = list[i]->d_name, *dot = strrchr(name, '.');
+        char path[PATH_MAX];
+        struct stat st;
+        if (!rc && name[0] != '.' &&
+            snprintf(path, sizeof path, "%s/%s", dir, name) < PATH_MAX &&
+            fstatat(root_fd, path, &st, AT_SYMLINK_NOFOLLOW) == 0) {
+            if (S_ISDIR(st.st_mode))
+                rc = scan_unmanaged_dir(u, path);
+            else if (S_ISREG(st.st_mode) && dot &&
+                     (!strcmp(dot, ".c") || !strcmp(dot, ".h")))
+                rc = scan_unmanaged_file(u, path);
+        }
+        free(list[i]);
+    }
+    free(list);
+    return rc;
+}
+
 /* Build the text of /query/prefix/<prefix>.c. */
 static int render_prefix(const char *prefix, struct buf *out)
 {
     struct decls ds = {0};
+    struct unmanaged u = {.prefix = prefix};
     int rc = 0;
 
     /* include/<project_name>/ for every project name directory */
@@ -322,15 +439,21 @@ static int render_prefix(const char *prefix, struct buf *out)
     if (!rc)
         rc = scan_dir(&ds, "src/managed", 1, prefix);
     if (!rc)
+        rc = scan_unmanaged_dir(&u, UNMANAGED);
+    if (!rc && ds.n)
         qsort(ds.v, ds.n, sizeof *ds.v, decl_cmp);
 
     char line[PATH_MAX + 64];
     snprintf(line, sizeof line, "// ccoup query: prefix %s (%zu declarations)\n",
-             prefix, ds.n);
+             prefix, ds.n + u.n);
     if (!rc)
         rc = buf_str(out, line);
     for (size_t i = 0; !rc && i < ds.n; i++)
         rc = append_decl(out, &ds.v[i]);
+    if (!rc && u.text.len)
+        rc = buf_add(out, u.text.data, u.text.len);
+    free(u.text.data);
+    free(u.v);
     free(ds.v);
     return rc;
 }
@@ -649,7 +772,7 @@ static void print_decl(void *arg, const struct parsed_decl *d)
 
 static int cmd_decls(const char *project, const char *file)
 {
-    int rc = parse_file(project, file, print_decl, NULL);
+    int rc = parse_file(project, file, 0, print_decl, NULL, NULL);
     if (rc < 0)
         fprintf(stderr, "%s/%s: %s\n", project, file, strerror(-rc));
     return rc ? 1 : 0;

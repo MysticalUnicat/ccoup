@@ -37,6 +37,15 @@ Everything in the project is passed through read/write. Added on top:
                                concatenated, each preceded by `// ccoup <type> <name>`,
                                for example `// ccoup function vec_push`
 
+Definitions found in `src/unmanaged/` follow, as they are in the file, with their
+place (relative to `src/unmanaged/`) instead of a name:
+
+    // ccoup unmanaged function hello.c:3-hello.c:3
+
+Managed files are trusted to hold what their name says; unmanaged ones are
+parsed with MIR. One that cannot be fully parsed is mentioned in every query as
+`// ccoup unparsed <file>`, since declarations may be missing.
+
 Functions and globals appear once, as their definition in `src/managed/`; their
 forward declarations in `include/` are never shown. `#include` lines, `#pragma once` and empty `// ccoup` lines are left out of the
 query output; the files themselves keep them.

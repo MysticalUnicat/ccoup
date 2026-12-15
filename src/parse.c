@@ -33,10 +33,15 @@ static void on_declaration(void *arg, const struct c2mir_decl *d)
     r->fn(r->arg, &out);
 }
 
+static void discard(void *arg, const char *text, size_t len)
+{
+    (void)arg, (void)text, (void)len;
+}
+
 static int next_char(void *f) { return getc(f); }
 
-int parse_file(const char *project, const char *file, parsed_decl_fn *fn,
-               void *arg)
+int parse_file(const char *project, const char *file, int quiet,
+               parsed_decl_fn *fn, parsed_dep_fn *dep, void *arg)
 {
     /* The include path a Ccoup project is compiled with. */
     char path[PATH_MAX], include[PATH_MAX], managed[PATH_MAX];
@@ -49,14 +54,20 @@ int parse_file(const char *project, const char *file, parsed_decl_fn *fn,
     FILE *f = fopen(path, "r");
     if (!f)
         return -errno;
+    if (dep)
+        dep(arg, path);
     struct request r = {path, fn, arg};
-    struct c2m_output errors = {.file = stderr};
+    /* With no output at all, c2mir would not count errors either. */
+    struct c2m_output errors = {.file = quiet ? NULL : stderr,
+                                .callback = quiet ? discard : NULL};
     struct c2mir_options options = {
         .message_output = &errors,
         .ignore_warnings_p = 1,
         .syntax_only_p = 1,
         .include_dirs = dirs,
         .include_dirs_num = 2,
+        .deplist = dep,
+        .deplist_user_data = arg,
         .declaration = on_declaration,
         .declaration_user_data = &r,
     };
