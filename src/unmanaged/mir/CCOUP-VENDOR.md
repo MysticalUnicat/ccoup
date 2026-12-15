@@ -7,5 +7,5 @@ The C front end (`c2mir`) and the parts of MIR it needs, for parsing C in Ccoup.
   when vendored)
 - Left out: the JIT (`mir-gen*`), tools, tests, benchmarks and docs.
 
-The files were first committed unmodified. To see Ccoup's changes, run
-`git log -p -- third_party/mir` and skip the first commit.
+The files were first committed unmodified, in `third_party/mir`. To see Ccoup's
+changes, run `git diff 70c45a9:third_party/mir HEAD:src/unmanaged/mir`.

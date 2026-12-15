@@ -1,45 +1,15 @@
-#include "parse.h"
+// ccoup
+#include "ccoup/function_parse_file.h"
 #include <errno.h>
 #include <limits.h>
 #include <stdio.h>
-#include <string.h>
-#include "c2mir/c2mir.h"
-
-struct request {
-    const char *path;
-    parsed_decl_fn *fn;
-    void *arg;
-};
-
-static const char *const type_names[] = {
-    [C2MIR_DECL_STRUCT] = "struct",   [C2MIR_DECL_UNION] = "union",
-    [C2MIR_DECL_ENUM] = "enum",       [C2MIR_DECL_TYPEDEF] = "typedef",
-    [C2MIR_DECL_GLOBAL] = "global",   [C2MIR_DECL_FUNCTION] = "function",
-};
-
-static void on_declaration(void *arg, const struct c2mir_decl *d)
-{
-    struct request *r = arg;
-    if (strcmp(d->fname, r->path) != 0)
-        return; /* from an included file */
-    struct parsed_decl out = {
-        .type = type_names[d->kind],
-        .name = d->name,
-        .first_line = d->first_line,
-        .last_line = d->last_line,
-        .is_definition = d->definition_p,
-        .is_static = d->static_p,
-    };
-    r->fn(r->arg, &out);
-}
-
-static void discard(void *arg, const char *text, size_t len)
-{
-    (void)arg, (void)text, (void)len;
-}
-
-static int next_char(void *f) { return getc(f); }
-
+#include "ccoup/struct_request.h"
+#include "ccoup/typedef_parsed_decl_fn.h"
+#include "ccoup/typedef_parsed_dep_fn.h"
+#include "../unmanaged/mir/c2mir/c2mir.h"
+#include "function_discard.h"
+#include "function_next_char.h"
+#include "function_on_declaration.h"
 int parse_file(const char *project, const char *file, int quiet,
                parsed_decl_fn *fn, parsed_dep_fn *dep, void *arg)
 {

@@ -6,7 +6,7 @@
 
 #define C2MIR_H
 
-#include "mir.h"
+#include "../mir.h"
 
 #define COMMAND_LINE_SOURCE_NAME "<command-line>"
 #define STDIN_SOURCE_NAME "<stdin>"

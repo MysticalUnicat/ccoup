@@ -90,6 +90,7 @@ int bad_before;
 
 // ccoup unmanaged global bad.c:3-bad.c:3
 int bad_after;'
+grep -q 'unparsed' "$m/query/prefix/zed.c" && fail "unrelated unparsed file in view"
 pids=
 for i in 1 2 3 4 5 6 7 8; do
     (for j in 1 2 3 4 5; do cat "$m/query/prefix/zed.c"; done | grep -c '^// ccoup unmanaged' | grep -qx 25) &

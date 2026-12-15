@@ -10,7 +10,7 @@ Piece 1: a FUSE view of a naked Ccoup project.
     ./ccoup decls <project-dir> <file>   # list the declarations in a file
 
 `decls` parses the file, given relative to the project, with MIR's C front end
-(in `third_party/mir`) and prints one line per declaration in it:
+(in `src/unmanaged/mir`) and prints one line per declaration in it:
 
     $ ./ccoup decls example/demo src/managed/function_vec_push.c
     function vec_push 5-11 definition
@@ -43,8 +43,8 @@ place (relative to `src/unmanaged/`) instead of a name:
     // ccoup unmanaged function hello.c:3-hello.c:3
 
 Managed files are trusted to hold what their name says; unmanaged ones are
-parsed with MIR. One that cannot be fully parsed is mentioned in every query as
-`// ccoup unparsed <file>`, since declarations may be missing.
+parsed with MIR. One that cannot be fully parsed but contains the prefix somewhere
+is mentioned as `// ccoup unparsed <file>`, since declarations may be missing.
 
 Functions and globals appear once, as their definition in `src/managed/`; their
 forward declarations in `include/` are never shown. `#include` lines, `#pragma once` and empty `// ccoup` lines are left out of the
@@ -53,4 +53,15 @@ query output; the files themselves keep them.
 The prefix matches the C name in every namespace (not the file name), ignoring case: `vec_.c` gives `vec_push`
 but not `struct vec`; `vec.c` gives both. The query is regenerated on every open.
 
-See `example/demo` for a sample project.
+See `example/demo` for a small sample project.
+
+## Ccoup is a Ccoup project
+
+Its own code is in `include/ccoup` and `src/managed`, with MIR as unmanaged code,
+so it can be viewed through itself:
+
+    mkdir -p /tmp/soup && ./ccoup . /tmp/soup
+    cat /tmp/soup/query/prefix/buf.c
+
+Unlike in the demo, the `Makefile` does not compile every `.c` under `src/`: most
+of MIR's are fragments that `mir.c` and `c2mir.c` include.

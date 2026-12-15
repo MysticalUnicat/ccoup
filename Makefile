@@ -1,40 +1,38 @@
 CFLAGS ?= -O2 -g -Wall -Wextra
-FUSE_CFLAGS := $(shell pkg-config --cflags fuse3)
 FUSE_LIBS := $(shell pkg-config --libs fuse3)
 
-MIR := third_party/mir
+CPPFLAGS += -Iinclude -Isrc/managed -D_GNU_SOURCE -DFUSE_USE_VERSION=31 -MMD -MP
 # MIR needs signed chars; its own warnings are not ours to fix.
-MIR_CFLAGS := $(CFLAGS) -std=gnu11 -fsigned-char -w -Wno-psabi -I$(MIR)
-MIR_FILES := $(shell find $(MIR) -name '*.[ch]')
+MIR_CFLAGS := $(CFLAGS) -std=gnu11 -fsigned-char -w -Wno-psabi -MMD -MP
 
-OBJS := build/ccoup.o build/parse.o build/decl_cache.o build/mir.o build/c2mir.o
+# MIR's other .c files are included by these two.
+MIR := src/unmanaged/mir
+MIR_OBJS := build/mir.o build/c2mir.o
+OBJS := $(patsubst src/managed/%.c,build/managed/%.o,$(wildcard src/managed/*.c))
 
-ccoup: $(OBJS)
-	$(CC) $(CFLAGS) -o $@ $(OBJS) $(FUSE_LIBS) -lpthread -lm
+ccoup: $(OBJS) $(MIR_OBJS)
+	$(CC) $(CFLAGS) -o $@ $^ $(FUSE_LIBS) -lpthread -lm
 
-build/ccoup.o: src/ccoup.c src/parse.h src/decl_cache.h | build
-	$(CC) $(CFLAGS) $(FUSE_CFLAGS) -c -o $@ $<
+build/managed/%.o: src/managed/%.c | build/managed
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
 
-build/decl_cache.o: src/decl_cache.c src/decl_cache.h src/parse.h | build
-	$(CC) $(CFLAGS) -c -o $@ $<
-
-build/parse.o: src/parse.c src/parse.h $(MIR)/c2mir/c2mir.h $(MIR)/mir.h | build
-	$(CC) $(CFLAGS) -isystem $(MIR) -c -o $@ $<
-
-build/mir.o: $(MIR)/mir.c $(MIR_FILES) | build
+build/mir.o: $(MIR)/mir.c | build/managed
 	$(CC) $(MIR_CFLAGS) -c -o $@ $<
 
-build/c2mir.o: $(MIR)/c2mir/c2mir.c $(MIR_FILES) | build
+build/c2mir.o: $(MIR)/c2mir/c2mir.c | build/managed
 	$(CC) $(MIR_CFLAGS) -c -o $@ $<
 
-build:
+build/managed:
 	mkdir -p $@
 
 test: ccoup
 	sh tests/run.sh
 	sh tests/decls.sh
+	sh tests/self.sh
 
 clean:
 	rm -rf build ccoup
+
+-include $(OBJS:.o=.d) $(MIR_OBJS:.o=.d)
 
 .PHONY: test clean

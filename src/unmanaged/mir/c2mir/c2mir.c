@@ -22,8 +22,8 @@
 #include <setjmp.h>
 #include <math.h>
 #include <wchar.h>
-#include "mir-alloc.h"
-#include "mir.h"
+#include "../mir-alloc.h"
+#include "../mir.h"
 #include "time.h"
 
 #include "c2mir.h"
@@ -222,10 +222,10 @@ static const int max_nested_includes = 32;
 #define FALSE 0
 #define TRUE 1
 
-#include "mir-varr.h"
-#include "mir-dlist.h"
-#include "mir-hash.h"
-#include "mir-htab.h"
+#include "../mir-varr.h"
+#include "../mir-dlist.h"
+#include "../mir-hash.h"
+#include "../mir-htab.h"
 
 static mir_size_t round_size (mir_size_t size, mir_size_t round) {
   return (size + round - 1) / round * round;
@@ -2301,6 +2301,10 @@ static void add_include_stream (c2m_ctx_t c2m_ctx, const char *fname, const char
   for (size_t i = 0; i < VARR_LENGTH (char_ptr_t, once_include_files); i++)
     if (strcmp (fname, VARR_GET (char_ptr_t, once_include_files, i)) == 0) return;
   assert (fname != NULL);
+  /* before opening it, so that missing files are reported too */
+  if (content == NULL && (progmatic_input == NULL || progmatic_input->getc == NULL)
+      && c2m_options->deplist != NULL)
+    c2m_options->deplist (c2m_options->deplist_user_data, fname);
   if (content == NULL && (progmatic_input == NULL || progmatic_input->getc == NULL) && (f = fopen (fname, "rb")) == NULL) {
     if (c2m_options->message_output != NULL)
       error (c2m_ctx, err_pos, "error in opening file %s", fname);
@@ -2308,12 +2312,9 @@ static void add_include_stream (c2m_ctx_t c2m_ctx, const char *fname, const char
   }
   if (progmatic_input != NULL && progmatic_input->getc != NULL)
     add_progmatic_input_stream (c2m_ctx, fname, progmatic_input);
-  else if (content == NULL) {
-    if(c2m_options->deplist != NULL) {
-      c2m_options->deplist (c2m_options->deplist_user_data, fname);
-    }
+  else if (content == NULL)
     add_stream (c2m_ctx, f, fname, NULL);
-  } else
+  else
     add_string_stream (c2m_ctx, fname, content);
   cs->ifs_length_at_stream_start = (int) VARR_LENGTH (ifstate_t, ifs);
 }
@@ -14382,7 +14383,7 @@ static void compile_finish (c2m_ctx_t c2m_ctx) {
   if (init_object_path != NULL) VARR_DESTROY (init_object_t, init_object_path);
 }
 
-#include "real-time.h"
+#include "../real-time.h"
 
 static const char *get_module_name (c2m_ctx_t c2m_ctx) {
   sprintf (temp_str_buff, "M%ld", (long) c2m_options->module_num);
