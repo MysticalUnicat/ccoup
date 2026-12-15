@@ -5,12 +5,12 @@
 #include <stddef.h>
 #include <sys/types.h>
 #include <unistd.h>
-#include "ccoup/global_root_fd.h"
 #include "ccoup/struct_buf.h"
 #include "function_buf_add.h"
-static int read_file(struct buf *b, const char *path)
+/* Append a file's text. A relative path starts at the directory dir_fd. */
+static int read_file(struct buf *b, int dir_fd, const char *path)
 {
-    int fd = openat(root_fd, path, O_RDONLY);
+    int fd = openat(dir_fd, path, O_RDONLY);
     if (fd < 0)
         return -errno;
     char tmp[8192];

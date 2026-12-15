@@ -1,0 +1,22 @@
+// ccoup
+#pragma once
+#include <string.h>
+#include "ccoup/global_ref_type_names.h"
+#include "ccoup/struct_parsed_ref.h"
+#include "ccoup/struct_request.h"
+#include "../unmanaged/mir/c2mir/c2mir.h"
+#include "function_has_word.h"
+static void on_reference(void *arg, const struct c2mir_ref *ref)
+{
+    struct request *r = arg;
+    /* What a macro expands to counts as used where the macro is, but only
+     * names written in the file are its own business. */
+    if (strcmp(ref->fname, r->path) != 0 || !has_word(r->text, ref->name))
+        return;
+    struct parsed_ref out = {
+        .type = ref_type_names[ref->kind],
+        .name = ref->tag ? ref->tag : ref->name,
+        .path = ref->def_fname,
+    };
+    r->options->ref(r->options->arg, &out);
+}

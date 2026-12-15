@@ -18,5 +18,5 @@ static void on_declaration(void *arg, const struct c2mir_decl *d)
         .is_definition = d->definition_p,
         .is_static = d->static_p,
     };
-    r->fn(r->arg, &out);
+    r->options->decl(r->options->arg, &out);
 }

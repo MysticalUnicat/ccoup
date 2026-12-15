@@ -10,6 +10,7 @@
 #include <sys/types.h>
 #include <time.h>
 #include <unistd.h>
+#include "ccoup/enum_vkind.h"
 #include "ccoup/global_root_fd.h"
 #include "ccoup/struct_buf.h"
 #include "function_is_under_query.h"

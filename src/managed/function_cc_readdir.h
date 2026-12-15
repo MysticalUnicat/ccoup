@@ -8,6 +8,7 @@
 #include <string.h>
 #include <sys/types.h>
 #include <unistd.h>
+#include "ccoup/enum_vkind.h"
 #include "ccoup/global_root_fd.h"
 #include "function_is_under_query.h"
 #include "function_rel.h"

@@ -9,6 +9,7 @@
 #include "ccoup/global_decl_cache.h"
 #include "ccoup/global_decl_cache_lock.h"
 #include "ccoup/struct_entry.h"
+#include "ccoup/struct_parse_options.h"
 #include "ccoup/typedef_parsed_decl_fn.h"
 #include "function_add_decl.h"
 #include "function_add_dep.h"
@@ -35,7 +36,10 @@ int cached_decls(const char *project, const char *file, parsed_decl_fn *fn,
     if (!is_current(e)) {
         clear(e);
         clock_gettime(CLOCK_REALTIME, &e->parsed);
-        e->result = parse_file(project, file, 1, add_decl, add_dep, e);
+        struct parse_options options = {
+            .decl = add_decl, .dep = add_dep, .arg = e, .quiet = 1,
+        };
+        e->result = parse_file(project, file, &options);
     }
     rc = e->result;
     if (e->out_of_memory) {

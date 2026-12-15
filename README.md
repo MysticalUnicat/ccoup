@@ -7,13 +7,28 @@ Piece 1: a FUSE view of a naked Ccoup project.
     fusermount3 -u <mountpoint>
     make test
 
-    ./ccoup decls <project-dir> <file>   # list the declarations in a file
+    ./ccoup decls <project-dir> <file> [-D...]   # list the declarations in a file
+    ./ccoup deps <project-dir> <file> [-D...]    # list what a file uses
 
 `decls` parses the file, given relative to the project, with MIR's C front end
 (in `src/unmanaged/mir`) and prints one line per declaration in it:
 
     $ ./ccoup decls example/demo src/managed/function_vec_push.c
     function vec_push 5-11 definition
+
+`deps` also checks types, and lists every name the file uses that is declared
+elsewhere, with the file that declares it:
+
+    $ ./ccoup deps example/demo src/managed/function_vec_push.c
+    function vec_grow src/managed/function_vec_grow.h
+    global vec_pushes include/demo/global_vec_pushes.h
+    struct vec include/demo/struct_vec.h
+
+Names declared nowhere are listed first, as `unknown <name>`. System headers are
+shown as `<path>`. That is where the name really is declared, which is not always
+the header to include: `ENOMEM` is in `<asm-generic/errno-base.h>`.
+
+Both take `-D<name>[=<value>]` options for macros the project is compiled with.
 
 ## Project layout
 

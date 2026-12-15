@@ -26,7 +26,7 @@ static int scan_unmanaged_file(struct unmanaged *u, const char *path)
     int bad = cached_decls(project, path, on_unmanaged_decl, u);
     int rc = u->rc;
     if (!rc && (bad || u->n_v))
-        rc = read_file(&text, path);
+        rc = read_file(&text, root_fd, path);
     /* Fragments meant to be included somewhere often cannot be parsed alone.
      * Only mention those that might hold something this view is missing. */
     if (!rc && bad && text.data && strcasestr(text.data, u->prefix)) {

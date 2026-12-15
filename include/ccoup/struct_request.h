@@ -1,8 +1,9 @@
 // ccoup
 #pragma once
-#include "ccoup/typedef_parsed_decl_fn.h"
+#include "ccoup/struct_parse_options.h"
+/* What the MIR callbacks of a parse_file() call need. */
 struct request {
     const char *path;
-    parsed_decl_fn *fn;
-    void *arg;
+    const char *text; /* of the file */
+    const struct parse_options *options;
 };

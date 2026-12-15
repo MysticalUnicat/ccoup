@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "ccoup/global_namespaces.h"
+#include "ccoup/global_root_fd.h"
 #include "ccoup/struct_buf.h"
 #include "ccoup/struct_decl.h"
 #include "function_append_decl_text.h"
@@ -20,7 +21,7 @@ static int append_decl(struct buf *out, const struct decl *d)
 
     snprintf(line, sizeof line, "\n// ccoup %.*s %.*s\n",
              (int)strlen(ns) - 1, ns, (int)(strrchr(name, '.') - name), name);
-    int rc = read_file(&text, d->path);
+    int rc = read_file(&text, root_fd, d->path);
     if (!rc)
         rc = buf_str(out, line);
     if (!rc)
