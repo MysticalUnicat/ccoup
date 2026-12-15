@@ -157,6 +157,7 @@ struct c2m_ctx {
   unsigned curr_uid;
   int (*c_getc) (void *); /* c2mir interface get function */
   void *c_getc_data;
+  const char *source_name;
   unsigned n_errors, n_warnings;
   VARR (char) * symbol_text, *temp_string, *temp_message_text;
   VARR (token_t) * recorded_tokens, *buffered_tokens;
@@ -5233,7 +5234,12 @@ D (typedef_name) {
       if (!tpn.typedef_p) break;
       return r;
     }
-    if (scope == NULL) break;
+    if (scope == NULL) {
+      if (c2m_options->typedef_name_p != NULL
+          && c2m_options->typedef_name_p (c2m_options->typedef_name_user_data, r->u.s.s))
+        return r;
+      break;
+    }
   }
   return err_node;
 }
@@ -5525,6 +5531,157 @@ err0:
   return err_node;
 }
 
+/* Find names used but not declared in the source file.  NAMES are those
+   declared so far in the current scope and the ones around it. */
+typedef struct {
+  const char *name;
+  int tag_p;
+} declared_name_t;
+
+DEF_VARR (declared_name_t);
+
+static void declare_name (VARR (declared_name_t) * names, node_t id, int tag_p) {
+  declared_name_t n;
+
+  if (id->code != N_ID) return;
+  n.name = id->u.s.s;
+  n.tag_p = tag_p;
+  VARR_PUSH (declared_name_t, names, n);
+}
+
+static void use_name (c2m_ctx_t c2m_ctx, VARR (declared_name_t) * names, node_t id,
+                      enum c2mir_free_kind kind) {
+  int tag_p = kind == C2MIR_FREE_STRUCT || kind == C2MIR_FREE_UNION || kind == C2MIR_FREE_ENUM;
+
+  if (id->code != N_ID) return;
+  for (size_t i = VARR_LENGTH (declared_name_t, names); i > 0; i--) {
+    declared_name_t n = VARR_GET (declared_name_t, names, i - 1);
+    if (n.tag_p == tag_p && strcmp (n.name, id->u.s.s) == 0) return;
+  }
+  c2m_options->free_name (c2m_options->free_name_user_data, kind, id->u.s.s);
+}
+
+static void find_free (c2m_ctx_t c2m_ctx, VARR (declared_name_t) * names, node_t n);
+
+static void find_free_ops (c2m_ctx_t c2m_ctx, VARR (declared_name_t) * names, node_t n) {
+  for (node_t op = NL_HEAD (n->u.ops); op != NULL; op = NL_NEXT (op)) find_free (c2m_ctx, names, op);
+}
+
+static void find_free_specs (c2m_ctx_t c2m_ctx, VARR (declared_name_t) * names, node_t specs) {
+  if (specs->code == N_SHARE) specs = NL_HEAD (specs->u.ops);
+  for (node_t op = NL_HEAD (specs->u.ops); op != NULL; op = NL_NEXT (op))
+    if (op->code == N_ID)
+      use_name (c2m_ctx, names, op, C2MIR_FREE_TYPEDEF);
+    else
+      find_free (c2m_ctx, names, op);
+}
+
+static void find_free_params (c2m_ctx_t c2m_ctx, VARR (declared_name_t) * names, node_t func) {
+  for (node_t p = NL_HEAD (NL_HEAD (func->u.ops)->u.ops); p != NULL; p = NL_NEXT (p))
+    if (p->code == N_ID)
+      declare_name (names, p, FALSE);
+    else
+      find_free (c2m_ctx, names, p);
+}
+
+static void find_free (c2m_ctx_t c2m_ctx, VARR (declared_name_t) * names, node_t n) {
+  size_t mark = VARR_LENGTH (declared_name_t, names);
+  node_t op1, op2;
+
+  switch (n->code) {
+  case N_IGNORE:
+  case N_I:
+  case N_L:
+  case N_LL:
+  case N_U:
+  case N_UL:
+  case N_ULL:
+  case N_F:
+  case N_D:
+  case N_LD:
+  case N_CH:
+  case N_CH16:
+  case N_CH32:
+  case N_STR:
+  case N_STR16:
+  case N_STR32:
+  case N_FIELD_ID:
+  case N_LABEL:
+  case N_LABEL_ADDR:
+  case N_GOTO:
+  case N_ATTR:
+  case N_ASM: break;
+  case N_ID: use_name (c2m_ctx, names, n, C2MIR_FREE_NAME); break;
+  case N_FIELD:
+  case N_DEREF_FIELD: find_free (c2m_ctx, names, NL_HEAD (n->u.ops)); break;
+  case N_CALL:
+    op1 = NL_HEAD (n->u.ops);
+    if (op1->code == N_ID)
+      use_name (c2m_ctx, names, op1, C2MIR_FREE_CALL);
+    else
+      find_free (c2m_ctx, names, op1);
+    find_free (c2m_ctx, names, NL_NEXT (op1));
+    break;
+  case N_STRUCT:
+  case N_UNION:
+  case N_ENUM:
+    op1 = NL_HEAD (n->u.ops);
+    op2 = NL_NEXT (op1);
+    if (op2->code == N_IGNORE) {
+      use_name (c2m_ctx, names, op1,
+                n->code == N_STRUCT  ? C2MIR_FREE_STRUCT
+                : n->code == N_UNION ? C2MIR_FREE_UNION
+                                     : C2MIR_FREE_ENUM);
+    } else {
+      declare_name (names, op1, TRUE);
+      find_free (c2m_ctx, names, op2);
+    }
+    break;
+  case N_ENUM_CONST:
+    op1 = NL_HEAD (n->u.ops);
+    find_free (c2m_ctx, names, NL_NEXT (op1));
+    declare_name (names, op1, FALSE);
+    break;
+  case N_FUNC: /* not of a definition: parameters are only visible here */
+    find_free_params (c2m_ctx, names, n);
+    VARR_TRUNC (declared_name_t, names, mark);
+    break;
+  case N_TYPE:
+  case N_MEMBER:
+  case N_SPEC_DECL:
+    op1 = NL_HEAD (n->u.ops);
+    op2 = NL_NEXT (op1);
+    find_free_specs (c2m_ctx, names, op1);
+    if (op2->code == N_DECL) {
+      find_free (c2m_ctx, names, NL_NEXT (NL_HEAD (op2->u.ops)));
+      if (n->code == N_SPEC_DECL) declare_name (names, NL_HEAD (op2->u.ops), FALSE);
+    }
+    /* initializer or width of a bit field */
+    while ((op2 = NL_NEXT (op2)) != NULL) find_free (c2m_ctx, names, op2);
+    break;
+  case N_FUNC_DEF:
+    op1 = NL_HEAD (n->u.ops);
+    op2 = NL_NEXT (op1);
+    find_free_specs (c2m_ctx, names, op1);
+    declare_name (names, NL_HEAD (op2->u.ops), FALSE);
+    mark = VARR_LENGTH (declared_name_t, names);
+    for (op1 = NL_HEAD (NL_NEXT (NL_HEAD (op2->u.ops))->u.ops); op1 != NULL; op1 = NL_NEXT (op1))
+      if (op1->code == N_FUNC)
+        find_free_params (c2m_ctx, names, op1);
+      else
+        find_free (c2m_ctx, names, op1);
+    while ((op2 = NL_NEXT (op2)) != NULL) find_free (c2m_ctx, names, op2);
+    VARR_TRUNC (declared_name_t, names, mark);
+    break;
+  case N_BLOCK:
+  case N_FOR:
+    find_free_ops (c2m_ctx, names, n);
+    VARR_TRUNC (declared_name_t, names, mark);
+    break;
+  default: find_free_ops (c2m_ctx, names, n); break;
+  }
+}
+
 static const char *decl_name (node_t id) { return id->code == N_ID ? id->u.s.s : NULL; }
 
 /* Report file-scope declaration R (what transl_unit appends to the module) to
@@ -5571,6 +5728,12 @@ static void report_declaration (c2m_ctx_t c2m_ctx, node_t r, size_t start) {
                                            : C2MIR_DECL_ENUM);
         decl.name = decl_name (NL_HEAD (op->u.ops));
         c2m_options->declaration (c2m_options->declaration_user_data, &decl);
+        if (op->code != N_ENUM || !decl.definition_p) continue;
+        decl.kind = C2MIR_DECL_ENUMERATOR;
+        for (node_t c = NL_HEAD (NL_EL (op->u.ops, 1)->u.ops); c != NULL; c = NL_NEXT (c)) {
+          decl.name = decl_name (NL_HEAD (c->u.ops));
+          c2m_options->declaration (c2m_options->declaration_user_data, &decl);
+        }
       }
       decl.static_p = static_p;
     }
@@ -5595,7 +5758,9 @@ D (transl_unit) {
   parse_ctx_t parse_ctx = c2m_ctx->parse_ctx;
   node_t list, ds, d, dl, r, func, param_list, p, par_declarator, id;
   size_t start;
+  VARR (declared_name_t) * names;
 
+  VARR_CREATE (declared_name_t, names, c2m_alloc (c2m_ctx), 64);
   // curr_token->code = ';'; /* for error recovery */
   read_token (c2m_ctx);
   list = new_node (c2m_ctx, N_LIST);
@@ -5635,6 +5800,9 @@ D (transl_unit) {
       curr_scope = d->attr;
     }
     report_declaration (c2m_ctx, r, start);
+    if (c2m_options->free_name != NULL
+        && strcmp (VARR_GET (token_t, recorded_tokens, start)->pos.fname, c2m_ctx->source_name) == 0)
+      find_free (c2m_ctx, names, r);
     op_flat_append (c2m_ctx, list, r);
     continue;
   decl_err:
@@ -5642,6 +5810,7 @@ D (transl_unit) {
   err:
     error_recovery (c2m_ctx, 0, "<declarator>");
   }
+  VARR_DESTROY (declared_name_t, names);
   return new_node1 (c2m_ctx, N_MODULE, list);
 }
 
@@ -14492,6 +14661,7 @@ int c2mir_compile (MIR_context_t ctx, struct c2mir_options *ops, int (*getc_func
   if (c2m_options->verbose_p && c2m_options->message_output != NULL)
     output_printf (c2m_ctx, c2m_options->message_output, "C2MIR init end           -- %.0f usec\n",
              real_usec_time () - start_time);
+  c2m_ctx->source_name = source_name;
   add_stream (c2m_ctx, NULL, source_name, top_level_getc);
   if (!c2m_options->no_prepro_p) add_standard_includes (c2m_ctx);
   pre (c2m_ctx);

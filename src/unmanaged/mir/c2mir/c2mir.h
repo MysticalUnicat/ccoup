@@ -38,6 +38,7 @@ enum c2mir_decl_kind {
   C2MIR_DECL_TYPEDEF,
   C2MIR_DECL_GLOBAL,
   C2MIR_DECL_FUNCTION,
+  C2MIR_DECL_ENUMERATOR, /* reported after its enum */
 };
 
 struct c2mir_decl {
@@ -70,6 +71,16 @@ struct c2mir_ref {
   const char *def_fname; int def_line; /* of the declaration; NULL if unknown */
 };
 
+/* A use of a name that the source file itself does not declare. */
+enum c2mir_free_kind {
+  C2MIR_FREE_CALL, /* name (...) */
+  C2MIR_FREE_NAME, /* in other expressions */
+  C2MIR_FREE_TYPEDEF,
+  C2MIR_FREE_STRUCT,
+  C2MIR_FREE_UNION,
+  C2MIR_FREE_ENUM,
+};
+
 struct c2mir_options {
   c2m_output_t message_output;
   int debug_p, verbose_p, ignore_warnings_p, no_prepro_p, prepro_only_p;
@@ -95,6 +106,13 @@ struct c2mir_options {
      to be 0, except for macros */
   void (* reference)(void * user_data, const struct c2mir_ref *ref);
   void * reference_user_data;
+  /* called after parsing for uses of names that the source file does not
+     declare, even if an included one does; no checking is needed */
+  void (* free_name)(void * user_data, enum c2mir_free_kind kind, const char *name);
+  void * free_name_user_data;
+  /* asked whether an undeclared name should be parsed as a typedef name */
+  int (* typedef_name_p)(void * user_data, const char *name);
+  void * typedef_name_user_data;
   int check_only_p; /* check the code but generate no MIR */
 };
 
