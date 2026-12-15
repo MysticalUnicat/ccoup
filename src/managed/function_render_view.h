@@ -12,17 +12,19 @@
 #include "ccoup/struct_buf.h"
 #include "ccoup/struct_decls.h"
 #include "ccoup/struct_unmanaged.h"
+#include "ccoup/struct_view.h"
 #include "function_append_decl.h"
 #include "function_buf_add.h"
-#include "function_buf_str.h"
+#include "function_buf_printf.h"
 #include "function_decl_cmp.h"
 #include "function_scan_dir.h"
 #include "function_scan_unmanaged_dir.h"
-/* Build the text of /query/prefix/<prefix>.c. */
-static int render_prefix(const char *prefix, struct buf *out)
+/* Make /query/prefix/<v->prefix>.c. Needs query_lock, like everything here that
+ * has to do with views. */
+static int render_view(struct view *v)
 {
     struct decls ds = {0};
-    struct unmanaged u = {.prefix = prefix};
+    struct unmanaged u = {.prefix = v->prefix, .view = v};
     int rc = 0;
 
     /* include/<project_name>/ for every project name directory */
@@ -37,7 +39,7 @@ static int render_prefix(const char *prefix, struct buf *out)
             struct stat st;
             snprintf(sub, sizeof sub, "include/%s", e->d_name);
             if (fstatat(root_fd, sub, &st, 0) == 0 && S_ISDIR(st.st_mode))
-                rc = scan_dir(&ds, sub, 0, prefix);
+                rc = scan_dir(&ds, sub, 0, v->prefix);
         }
         if (d)
             closedir(d);
@@ -45,22 +47,22 @@ static int render_prefix(const char *prefix, struct buf *out)
             close(fd);
     }
     if (!rc)
-        rc = scan_dir(&ds, "src/managed", 1, prefix);
-    if (!rc)
-        rc = scan_unmanaged_dir(&u, "src/unmanaged");
+        rc = scan_dir(&ds, "src/managed", 1, v->prefix);
     if (!rc && ds.n)
         qsort(ds.v, ds.n, sizeof *ds.v, decl_cmp);
-
-    char line[PATH_MAX + 64];
-    snprintf(line, sizeof line, "// ccoup query: prefix %s (%zu declarations)\n",
-             prefix, ds.n + u.n);
-    if (!rc)
-        rc = buf_str(out, line);
     for (size_t i = 0; !rc && i < ds.n; i++)
-        rc = append_decl(out, &ds.v[i]);
-    if (!rc && u.text.len)
-        rc = buf_add(out, u.text.data, u.text.len);
-    free(u.text.data);
+        rc = append_decl(v, &ds.v[i]);
+    if (!rc)
+        rc = scan_unmanaged_dir(&u, "src/unmanaged");
+
+    struct buf all = {0};
+    if (!rc)
+        rc = buf_printf(&all, "// ccoup view %s: prefix %s (%zu declarations)\n",
+                        v->id, v->prefix, v->n_blocks);
+    if (!rc && v->text.len)
+        rc = buf_add(&all, v->text.data, v->text.len);
+    free(v->text.data);
+    v->text = all;
     free(u.v);
     free(ds.v);
     return rc;

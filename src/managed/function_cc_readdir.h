@@ -5,12 +5,18 @@
 #include <fcntl.h>
 #include <fuse3/fuse.h>
 #include <limits.h>
+#include <pthread.h>
 #include <stddef.h>
 #include <string.h>
 #include <sys/types.h>
 #include <unistd.h>
 #include "ccoup/enum_vkind.h"
+#include "ccoup/global_failed_names.h"
+#include "ccoup/global_query_lock.h"
 #include "ccoup/global_root_fd.h"
+#include "ccoup/global_views.h"
+#include "ccoup/struct_view.h"
+#include "function_find_view.h"
 #include "function_is_under_query.h"
 #include "function_rel.h"
 #include "function_virtual_kind.h"
@@ -19,23 +25,28 @@ static int cc_readdir(const char *path, void *dbuf, fuse_fill_dir_t fill,
                       enum fuse_readdir_flags flags)
 {
     (void)off; (void)fi; (void)flags;
-    char prefix[NAME_MAX + 1];
-    switch (virtual_kind(path, prefix, sizeof prefix)) {
-    case V_QUERY:
-        fill(dbuf, ".", NULL, 0, 0);
-        fill(dbuf, "..", NULL, 0, 0);
-        fill(dbuf, "prefix", NULL, 0, 0);
-        return 0;
-    case V_QUERY_PREFIX: /* any prefix works; nothing to list */
-        fill(dbuf, ".", NULL, 0, 0);
-        fill(dbuf, "..", NULL, 0, 0);
-        return 0;
-    case V_PREFIX_FILE:
+    char name[NAME_MAX + 1];
+    enum vkind kind = virtual_kind(path, name, sizeof name);
+    if (kind == V_PREFIX_FILE || kind == V_FAILED_FILE)
         return -ENOTDIR;
-    case V_NONE:
-        if (is_under_query(path))
-            return -ENOENT;
-        break;
+    if (kind == V_NONE && is_under_query(path))
+        return -ENOENT;
+    if (kind != V_NONE) {
+        fill(dbuf, ".", NULL, 0, 0);
+        fill(dbuf, "..", NULL, 0, 0);
+        if (kind == V_QUERY) { /* any prefix works, so those are not listed */
+            fill(dbuf, "prefix", NULL, 0, 0);
+            fill(dbuf, "failed", NULL, 0, 0);
+        }
+        pthread_mutex_lock(&query_lock);
+        for (struct view *v = views; kind == V_FAILED && v; v = v->next)
+            if (v->failed)
+                fill(dbuf, v->id, NULL, 0, 0);
+        struct view *v = kind == V_FAILED_VIEW ? find_view(name) : NULL;
+        for (int i = 0; v && v->failed && failed_names[i]; i++)
+            fill(dbuf, failed_names[i], NULL, 0, 0);
+        pthread_mutex_unlock(&query_lock);
+        return 0;
     }
     int fd = openat(root_fd, rel(path), O_RDONLY | O_DIRECTORY);
     if (fd < 0)

@@ -16,6 +16,8 @@ static int append_lines(struct buf *out, const struct buf *text, int first, int 
         s = nl ? nl + 1 : end;
     }
     int rc = start < s ? buf_add(out, start, (size_t)(s - start)) : 0;
+    if (!rc && !out->len)
+        rc = buf_str(out, "\n"); /* the file just got shorter */
     if (!rc && out->data[out->len - 1] != '\n')
         rc = buf_str(out, "\n");
     return rc;

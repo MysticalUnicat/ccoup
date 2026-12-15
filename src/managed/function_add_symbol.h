@@ -13,7 +13,7 @@ static void add_symbol(void *arg, const struct parsed_decl *d)
     if (l->rc || !d->name)
         return;
     struct symbol s = {strdup(d->type), strdup(d->name), strdup(l->include),
-                       d->is_definition};
+                       d->is_definition, d->is_static};
     if (!s.type || !s.name || !s.include ||
         !grow((void **)&l->symbols, l->n_symbols, &l->cap_symbols, sizeof s)) {
         free(s.type);

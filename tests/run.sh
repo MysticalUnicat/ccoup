@@ -15,7 +15,7 @@ ls "$m/query" | grep -qx prefix || fail "prefix not listed"
 cmp "$m/src/managed/function_vec_push.c" "$work/proj/src/managed/function_vec_push.c" || fail passthrough
 
 q=$m/query/prefix/vec_.c
-grep -q '^// ccoup query: prefix vec_ (3 declarations)' "$q" || { cat "$q"; fail "vec_ count"; }
+grep -Eq '^// ccoup view [0-9a-f]{8}: prefix vec_ \(3 declarations\)' "$q" || { cat "$q"; fail "vec_ count"; }
 grep -q 'struct vec {' "$q" && fail "struct vec should not match vec_"
 grep -q '(4 declarations)' "$m/query/prefix/vec.c" || fail "vec count"
 grep -q 'struct vec {' "$m/query/prefix/vec.c" || fail "struct missing from vec"
@@ -25,7 +25,7 @@ grep -q 'say_hello' "$q" && fail "say_hello leaked into vec_"
 tail -n +2 "$m/query/prefix/VEC_.c" | cmp -s - "$(tail -n +2 "$q" > "$work/q"; echo "$work/q")" || fail "prefix not case-insensitive"
 grep -q '(0 declarations)' "$m/query/prefix/nothing_.c" || fail "empty query"
 grep -q '(9 declarations)' "$m/query/prefix/.c" 2>/dev/null && fail "'.c' should not be a query"
-( echo x > "$q" ) 2>/dev/null && fail "query writable"
+[ "$(head -n 1 "$q")" != "$(head -n 1 "$q")" ] || fail "two views have the same id"
 
 # Views: one marker per declaration, no include plumbing.
 grep -qx '// ccoup function vec_push' "$q" || fail "function marker"
@@ -36,7 +36,8 @@ grep -q '^extern\|^void vec_push(.*;' "$q" && fail "forward declaration in view"
 
 # Unmanaged definitions are found by parsing.
 view() { # view <prefix> <expected output>
-    printf '%s\n' "$2" | diff -u - "$m/query/prefix/$1.c" || fail "view $1"
+    sed '1s/view [0-9a-f]*:/query:/' "$m/query/prefix/$1.c" > "$work/got"
+    printf '%s\n' "$2" | diff -u - "$work/got" || fail "view $1"
 }
 view say_hello '// ccoup query: prefix say_hello (1 declarations)
 
@@ -149,7 +150,7 @@ printf '// ccoup query: prefix tricky (1 declarations)\n
 const char *tricky(void) { return "/*"; }
 int last;
 ' > "$work/want"
-cmp "$work/want" "$m/query/prefix/tricky.c" || fail "tricky view"
+sed '1s/view [0-9a-f]*:/query:/' "$m/query/prefix/tricky.c" | cmp "$work/want" - || fail "tricky view"
 : > "$work/proj/src/managed/function_tricky.c"
 grep -qx '// ccoup function tricky' "$m/query/prefix/tricky.c" || fail "empty declaration file"
 rm "$work/proj/src/managed/function_tricky.c"

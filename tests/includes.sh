@@ -120,6 +120,10 @@ check '"p/function_f.h"
 int f(void) { ext_t x = ext_call(); exit(count + x); }
 END
 
+# -D options need no include.
+echo 'int f(void) { return LEVEL; }' > "$p/src/managed/function_f.c"
+"$here/ccoup" includes "$p" src/managed/function_f.c -DLEVEL=3 > "$work/got" || fail "-D macro unknown"
+
 # Unknown names and broken code are reported, with what could be found.
 echo 'int f(void) { return nowhere(count); }' > "$p/src/managed/function_f.c"
 "$here/ccoup" includes "$p" src/managed/function_f.c > "$work/got" 2> "$work/err" && fail "unknown name accepted"

@@ -4,6 +4,8 @@
 struct symbol {
     char *type; /* as in struct parsed_decl */
     char *name;
-    char *include; /* what to write after #include to get it, with quotes */
+    char *include; /* what to write after #include to get it, with quotes;
+                    * NULL for a declaration in the file itself */
     int is_definition;
+    int is_static;
 };

@@ -75,8 +75,8 @@ const struct system_header system_headers[] = {
      "required_argument"},
     {"glob.h",
      "glob_t",
-     "GLOB_APPEND GLOB_BRACE GLOB_ERR GLOB_MARK GLOB_NOCHECK GLOB_NOMATCH "
-     "GLOB_NOSORT GLOB_TILDE glob globfree"},
+     "GLOB_ABORTED GLOB_APPEND GLOB_BRACE GLOB_ERR GLOB_MARK GLOB_NOCHECK GLOB_NOMATCH "
+     "GLOB_NOSORT GLOB_NOSPACE GLOB_TILDE glob globfree"},
     {"grp.h",
      "",
      "getgrgid getgrgid_r getgrnam getgrnam_r getgrouplist group "

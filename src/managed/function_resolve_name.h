@@ -6,6 +6,7 @@
 #include "ccoup/global_name_types.h"
 #include "ccoup/struct_include_list.h"
 #include "ccoup/struct_name_type.h"
+#include "function_add_enums.h"
 #include "function_add_symbols.h"
 #include "function_find_managed.h"
 #include "function_find_symbol.h"
@@ -20,11 +21,11 @@ static int resolve_name(struct include_list *l, char *out, size_t size,
     while (strcmp(t->use, use) != 0)
         t++;
     for (int i = 0; t->types[i]; i++)
-        if (find_managed(out, size, l->project, t->types[i], name))
+        if (find_managed(out, size, l, t->types[i], name))
             return 1;
     if (strcmp(use, "name") == 0) {
         if (!l->has_enums)
-            add_symbols(l, "include", "", "enum_");
+            add_enums(l);
         l->has_enums = 1;
         const char *include = find_symbol(l, "enumerator", name);
         if (include) {

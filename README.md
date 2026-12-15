@@ -3,7 +3,7 @@
 Piece 1: a FUSE view of a naked Ccoup project.
 
     make                      # needs libfuse3-dev
-    ./ccoup <project-dir> <mountpoint>
+    ./ccoup <project-dir> <mountpoint> [-D...]
     fusermount3 -u <mountpoint>
     make test
 
@@ -68,10 +68,12 @@ Declaration file names are `<namespace>_<name>.<ext>`, namespace one of
 
 Everything in the project is passed through read/write. Added on top:
 
-    /query/prefix/<prefix>.c   read-only; every declaration in include/*/ and
+    /query/prefix/<prefix>.c   every declaration in include/*/ and
                                src/managed/ whose name starts with <prefix>,
                                concatenated, each preceded by `// ccoup <type> <name>`,
-                               for example `// ccoup function vec_push`
+                               for example `// ccoup function vec_push`. Saving it
+                               changes the declarations
+    /query/failed/<id>/        what could not be saved, and why
 
 Definitions found in `src/unmanaged/` follow, as they are in the file, with their
 place (relative to `src/unmanaged/`) instead of a name:
@@ -83,13 +85,75 @@ parsed with MIR. One that cannot be fully parsed but contains the prefix somewhe
 is mentioned as `// ccoup unparsed <file>`, since declarations may be missing.
 
 Functions and globals appear once, as their definition in `src/managed/`; their
-forward declarations in `include/` are never shown. `#include` lines, `#pragma once` and empty `// ccoup` lines are left out of the
-query output; the files themselves keep them.
+forward declarations in `include/` are never shown. `#include` lines, `#pragma once`
+and empty `// ccoup` lines are left out of the query output; the files themselves
+keep them.
 
 The prefix matches the C name in every namespace (not the file name), ignoring case: `vec_.c` gives `vec_push`
 but not `struct vec`; `vec.c` gives both. The query is regenerated on every open.
 
 See `example/demo` for a small sample project.
+
+## Saving a view
+
+Open a view in an editor, change it and save it. Only declarations that were
+changed are written, and their `#include` lines are worked out again.
+
+- The code decides, not the marker. If `// ccoup function foo` is followed by a
+  function `bar`, the files are renamed. Code that uses `foo` is not changed, other
+  than its `#include` lines.
+- The header of a non-static function or global follows its definition. Making it
+  static, or no longer static, moves the code and removes or adds the header.
+- To add a declaration, write it below a marker of its own, anywhere in the view:
+
+      // ccoup function vec_pop
+      int vec_pop(struct vec *v)
+      {
+          return v->data[--v->len];
+      }
+
+- Removing a declaration from the view does nothing. Delete its files to delete it.
+- Unmanaged code replaces the lines it was read from.
+- Code with errors is saved too, and keeps the `#include` lines it had. The errors
+  are in the view the next time it is read, as `// ccoup error` lines, which are
+  never saved.
+
+A save is refused as a whole, and changes nothing, if it makes no sense: two
+definitions below one marker, for example, or a name that is already taken.
+
+### More than one view
+
+The first line of a view has an id, which is different every time it is read:
+
+    // ccoup view 59e5d387: prefix vec_ (3 declarations)
+
+Ccoup remembers the last 500 views and the files each was made from. When one of
+those files has changed since, by saving another view or in any other way, the save
+fails ("Stale file handle"). Nothing is lost: `/query/failed/<id>/` then has
+
+    reason      why it was refused
+    base.c      the view as it was read
+    yours.c     what could not be saved
+    current.c   the view as it is now, with a new id
+
+which is what a three-way merge needs. The result has the new id, so it can be saved:
+
+    cd <mountpoint>/query/failed/59e5d387
+    git merge-file -p yours.c base.c current.c > /tmp/merged.c
+    cat /tmp/merged.c > ../../prefix/vec_.c
+
+Conflict markers have to be resolved first; a view with any left is refused.
+Views are forgotten when the project is unmounted.
+
+### Editors
+
+Views are saved when the file is closed. Editors that write to the file itself work;
+those that write another one and rename it do not, since `/query/prefix/` has no
+other files. Vim and nano work as they are.
+
+For Kakoune, add `source <ccoup>/tools/ccoup.kak` to your `kakrc`. It shows why a save
+was refused, which Kakoune does not always notice by itself, and adds
+`:ccoup-merge` to merge the buffer with the current code.
 
 ## Ccoup is a Ccoup project
 

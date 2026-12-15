@@ -3,6 +3,7 @@
 #include <fuse3/fuse.h>
 #include "function_cc_chmod.h"
 #include "function_cc_create.h"
+#include "function_cc_flush.h"
 #include "function_cc_fsync.h"
 #include "function_cc_getattr.h"
 #include "function_cc_init.h"
@@ -27,6 +28,7 @@ const struct fuse_operations fuse_ops = {
     .create = cc_create,
     .read = cc_read,
     .write = cc_write,
+    .flush = cc_flush,
     .release = cc_release,
     .fsync = cc_fsync,
     .truncate = cc_truncate,

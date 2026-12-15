@@ -14,7 +14,12 @@ static void free_include_list(struct include_list *l)
         free(l->symbols[i].name);
         free(l->symbols[i].include);
     }
+    for (size_t i = 0; i < l->n_decls; i++) {
+        free(l->decls[i].type);
+        free(l->decls[i].name);
+    }
     free(l->v);
     free(l->unknown);
     free(l->symbols);
+    free(l->decls);
 }

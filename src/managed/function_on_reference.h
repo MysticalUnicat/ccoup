@@ -13,7 +13,9 @@ static void on_reference(void *arg, const struct c2mir_ref *ref)
      * names written in the file are its own business. */
     if (strcmp(ref->fname, r->path) != 0 || !has_word(r->text, ref->name))
         return;
-    if (r->options->free_name && ref->kind == C2MIR_REF_MACRO)
+    /* Nothing has to be included for -D options, which are in "<command-line>". */
+    if (r->options->free_name && ref->kind == C2MIR_REF_MACRO &&
+        ref->def_fname && ref->def_fname[0] != '<')
         r->options->free_name(r->options->arg, "macro", ref->name);
     if (!r->options->ref)
         return;

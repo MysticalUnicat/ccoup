@@ -1,0 +1,51 @@
+// ccoup
+#pragma once
+#include <errno.h>
+#include <pthread.h>
+#include <stddef.h>
+#include <stdio.h>
+#include <string.h>
+#include "ccoup/global_query_lock.h"
+#include "ccoup/struct_buf.h"
+#include "ccoup/struct_view.h"
+#include "function_buf_str.h"
+#include "function_find_view.h"
+#include "function_free_view.h"
+#include "function_keep_view.h"
+#include "function_new_view.h"
+#include "function_new_view_id.h"
+/* Get the text of a file in /query/failed: name is "<id>/<file>". If keep is
+ * set, the current view can be saved. */
+static int read_failed(const char *name, struct buf *out, int keep)
+{
+    char id[9], new_id[9];
+    const char *slash = strchr(name, '/');
+    snprintf(id, sizeof id, "%.*s", (int)(slash - name), name);
+    int rc = -ENOENT;
+    pthread_mutex_lock(&query_lock);
+    struct view *v = slash - name == 8 ? find_view(id) : NULL;
+    const char *file = slash + 1, *text = NULL;
+    if (v && v->failed) {
+        if (strcmp(file, "reason") == 0)
+            text = v->reason;
+        else if (strcmp(file, "base.c") == 0)
+            text = v->text.data ? v->text.data : "";
+        else if (strcmp(file, "yours.c") == 0)
+            text = v->failed;
+        else if (strcmp(file, "current.c") == 0 && *v->prefix) {
+            new_view_id(new_id);
+            struct view *now = new_view(v->prefix, new_id, &rc);
+            if (now) {
+                rc = buf_str(out, now->text.data);
+                if (keep)
+                    keep_view(now);
+                else
+                    free_view(now);
+            }
+        }
+    }
+    if (text)
+        rc = buf_str(out, text);
+    pthread_mutex_unlock(&query_lock);
+    return rc;
+}

@@ -4,8 +4,11 @@ set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 used=$(mktemp)
+copy=$(mktemp -d)
+work2=$(mktemp -d)
 "$here/ccoup" "$here" "$work"
-trap 'fusermount3 -u "$work" 2>/dev/null || umount "$work"; rmdir "$work"; rm -f "$used"' EXIT
+trap 'fusermount3 -u "$work2" 2>/dev/null; rmdir "$work2"; rm -rf "$copy"
+fusermount3 -u "$work" 2>/dev/null || umount "$work"; rmdir "$work"; rm -f "$used"' EXIT
 fail() { echo "FAIL: $*"; exit 1; }
 q=$work/query/prefix
 
@@ -28,9 +31,26 @@ for f in "$here"/src/managed/*.[ch] "$here"/include/ccoup/*.h; do
 done
 
 cat "$q/buf_.c" > /dev/null # parses all of MIR once
-[ "$(grep '^// ccoup [fgstu]' "$q/buf_.c")" = '// ccoup function buf_add
+[ "$(grep '^// ccoup [fgstu]' "$q/buf_.c" | grep -v '^// ccoup view')" = '// ccoup function buf_add
+// ccoup function buf_printf
 // ccoup function buf_str' ] || fail "buf_ view"
 grep -q '^// ccoup unmanaged function c2mir/c2mir.c:' "$q/c2mir_compile.c" && fail "path not relative to src/unmanaged"
 grep -q '^// ccoup unmanaged function mir/c2mir/c2mir.c:' "$q/c2mir_compile.c" || fail "c2mir_compile not found"
-grep -q '^// ccoup unparsed' "$q/render_prefix.c" && fail "unrelated unparsed file"
+grep -q '^// ccoup unparsed' "$q/render_view.c" && fail "unrelated unparsed file"
+
+# Change a copy through its own view: the result has exactly the includes it should.
+cp -r "$here/include" "$here/src" "$copy/"
+"$here/ccoup" "$copy" "$work2" $flags
+v=$work2/query/prefix/buf_str.c
+{ sed 's/^static int buf_str(/static int buf_text(/' "$v"
+  printf '\n// ccoup function buf_puts\nint buf_puts(const struct buf *b, FILE *f)\n'
+  printf '{\n    return fputs(b->data, f) < 0 ? -errno : 0;\n}\n'; } > "$used"
+cat "$used" > "$v" || fail "save: $(cat "$work2"/query/failed/*/reason)"
+grep -q '"function_buf_text.h"' "$copy"/src/managed/*.[ch] && fail "a caller was changed"
+grep -rl '"function_buf_str.h"' "$copy/src/managed" && fail "include of a file that is gone"
+sed 's/int buf_text(/int buf_str(/' "$used" > "$used.2"
+cat "$used.2" > "$v" || fail "save again"; rm "$used.2"
+diff -r -x function_buf_puts.* "$here/include" "$copy/include" || fail "include/ after renaming back"
+diff -r -x function_buf_puts.* "$here/src/managed" "$copy/src/managed" || fail "src/ after renaming back"
+head -n 8 "$copy/src/managed/function_buf_puts.c" | grep -qx '#include <errno.h>' || fail "includes of buf_puts"
 echo "self: all tests passed"

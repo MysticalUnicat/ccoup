@@ -11,10 +11,10 @@ static int is_typedef(void *arg, const char *name)
     char include[PATH_MAX];
     /* Most names asked about are functions being called. Find that out before
      * resolve_name() goes through all unmanaged headers. */
-    if (!find_managed(include, sizeof include, l->project, "typedef", name) &&
+    if (!find_managed(include, sizeof include, l, "typedef", name) &&
         !find_system(name, 1) &&
-        (find_managed(include, sizeof include, l->project, "function", name) ||
-         find_managed(include, sizeof include, l->project, "global", name) ||
+        (find_managed(include, sizeof include, l, "function", name) ||
+         find_managed(include, sizeof include, l, "global", name) ||
          find_system(name, 0)))
         return 0;
     return resolve_name(l, include, sizeof include, "typedef", name);

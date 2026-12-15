@@ -1,16 +1,28 @@
 // ccoup
 #pragma once
+#include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include "ccoup/struct_buf.h"
 #include "ccoup/struct_include_list.h"
 #include "function_find_includes.h"
 #include "function_free_include_list.h"
+#include "function_read_file.h"
 static int cmd_includes(const char *project, const char *file, char **defines,
                         size_t n_defines)
 {
     struct include_list l = {.project = project};
-    int rc = find_includes(&l, file, defines, n_defines);
+    struct buf text = {0};
+    char path[PATH_MAX];
+    int rc = snprintf(path, sizeof path, "%s/%s", project, file) < PATH_MAX
+                 ? read_file(&text, AT_FDCWD, path) : -ENAMETOOLONG;
+    if (!rc)
+        rc = find_includes(&l, file, &text, defines, n_defines);
+    free(text.data);
     for (size_t i = 0; i < l.n; i++)
         printf("#include %s\n", l.v[i]);
     for (size_t i = 0; i < l.n_unknown; i++)

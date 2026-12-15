@@ -1,6 +1,7 @@
 // ccoup
 #pragma once
 #include <stddef.h>
+#include "ccoup/struct_buf.h"
 #include "ccoup/typedef_free_name_fn.h"
 #include "ccoup/typedef_is_typedef_fn.h"
 #include "ccoup/typedef_parsed_decl_fn.h"
@@ -14,6 +15,7 @@ struct parse_options {
     is_typedef_fn *is_typedef;
     parsed_dep_fn *dep;   /* for each file read */
     void *arg;            /* for the callbacks */
+    struct buf *errors;   /* append errors here and not to stderr, if not NULL */
     int quiet;            /* do not print errors to stderr */
     char **defines;       /* NAME or NAME=VALUE, like the compiler's -D */
     size_t n_defines;

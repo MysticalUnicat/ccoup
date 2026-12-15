@@ -12,6 +12,7 @@
 #include "ccoup/struct_request.h"
 #include "../unmanaged/mir/c2mir/c2mir.h"
 #include "../unmanaged/mir/mir.h"
+#include "function_add_message.h"
 #include "function_buf_str.h"
 #include "function_discard.h"
 #include "function_next_char.h"
@@ -53,8 +54,11 @@ int parse_file(const char *project, const char *file,
     if (!rc) {
         struct request r = {path, text.data, options};
         /* With no output at all, c2mir would not count errors either. */
-        struct c2m_output errors = {.file = options->quiet ? NULL : stderr,
-                                    .callback = options->quiet ? discard : NULL};
+        struct c2m_output errors = {.file = options->quiet || options->errors
+                                                ? NULL : stderr,
+                                    .callback = options->errors ? add_message
+                                                : options->quiet ? discard : NULL,
+                                    .callback_user_data = options->errors};
         struct c2mir_options mir_options = {
             .message_output = &errors,
             .ignore_warnings_p = 1,
