@@ -29,7 +29,8 @@ Everything in the project is passed through read/write. Added on top:
                                concatenated, each preceded by `// ccoup <type> <name>`,
                                for example `// ccoup function vec_push`
 
-`#include` lines, `#pragma once` and empty `// ccoup` lines are left out of the
+Functions and globals appear once, as their definition in `src/managed/`; their
+forward declarations in `include/` are never shown. `#include` lines, `#pragma once` and empty `// ccoup` lines are left out of the
 query output; the files themselves keep them.
 
 The prefix matches the C name in every namespace (not the file name), ignoring case: `vec_.c` gives `vec_push`

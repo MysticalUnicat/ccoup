@@ -84,6 +84,14 @@ static int namespace_of(const char *fname, const char **name)
     return -1;
 }
 
+/* Functions and globals are defined in src/managed/; their files under
+ * include/ only hold forward declarations, which views never show. */
+static int is_forward(int ns, int in_src)
+{
+    return !in_src && (strcmp(namespaces[ns], "function_") == 0 ||
+                       strcmp(namespaces[ns], "global_") == 0);
+}
+
 /* ---------- declaration scan ---------- */
 
 struct decl {
@@ -113,6 +121,8 @@ static int scan_dir(struct decls *out, const char *dir, int in_src,
         const char *name, *dot = strrchr(e->d_name, '.');
         int ns = namespace_of(e->d_name, &name);
         if (ns < 0 || !dot || (strcmp(dot, ".c") && strcmp(dot, ".h")))
+            continue;
+        if (is_forward(ns, in_src))
             continue;
         if (strncasecmp(name, prefix, strlen(prefix)) != 0)
             continue;

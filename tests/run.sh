@@ -15,9 +15,9 @@ ls "$m/query" | grep -qx prefix || fail "prefix not listed"
 cmp "$m/src/managed/function_vec_push.c" "$work/proj/src/managed/function_vec_push.c" || fail passthrough
 
 q=$m/query/prefix/vec_.c
-grep -q '^// ccoup query: prefix vec_ (5 declarations)' "$q" || { cat "$q"; fail "vec_ count"; }
+grep -q '^// ccoup query: prefix vec_ (3 declarations)' "$q" || { cat "$q"; fail "vec_ count"; }
 grep -q 'struct vec {' "$q" && fail "struct vec should not match vec_"
-grep -q '(6 declarations)' "$m/query/prefix/vec.c" || fail "vec count"
+grep -q '(4 declarations)' "$m/query/prefix/vec.c" || fail "vec count"
 grep -q 'struct vec {' "$m/query/prefix/vec.c" || fail "struct missing from vec"
 grep -q 'static void vec_grow' "$q" || fail "static fn missing from vec_"
 grep -q 'say_hello' "$q" && fail "say_hello leaked into vec_"
@@ -30,6 +30,10 @@ grep -q '(9 declarations)' "$m/query/prefix/.c" 2>/dev/null && fail "'.c' should
 # Views: one marker per declaration, no include plumbing.
 grep -qx '// ccoup function vec_push' "$q" || fail "function marker"
 grep -qx '// ccoup global vec_pushes' "$q" || fail "global marker"
+[ "$(grep -c '^// ccoup function vec_push$' "$q")" -eq 1 ] || fail "function shown twice"
+[ "$(grep -c '^// ccoup global vec_pushes$' "$q")" -eq 1 ] || fail "global shown twice"
+grep -q '^extern\|^void vec_push(.*;' "$q" && fail "forward declaration in view"
+grep -q '(0 declarations)' "$m/query/prefix/say_hello.c" || fail "lone forward declaration in view"
 grep -qx '// ccoup struct vec' "$m/query/prefix/vec.c" || fail "struct marker"
 grep -q '#include\|#pragma once\|ccoup from:' "$m/query/prefix/vec.c" && fail "plumbing in view"
 grep -qx '// ccoup' "$m/query/prefix/vec.c" && fail "empty ccoup line in view"
