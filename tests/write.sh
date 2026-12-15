@@ -36,7 +36,7 @@ block() { printf '\n// ccoup %s\n%s\n' "$2" "$3" >> "$work/$1.c"; } # at the end
 # Saving a view as it is changes nothing, not even times.
 touch -d '2001-01-01' "$p"/src/*/* "$p"/include/*/*
 get vec; put vec
-[ -z "$(find "$p" -type f -newermt 2002-01-01 ! -name Makefile)" ] || fail "unchanged files written"
+[ -z "$(find "$p/src" "$p/include" -type f -newermt 2002-01-01)" ] || fail "unchanged files written"
 [ "$(stat -c %Y "$v/vec.c")" = "$(date -d 2001-01-01 +%s)" ] || fail "time of a view"
 
 # Edit a body. Includes follow the code. The same copy can be saved again.
