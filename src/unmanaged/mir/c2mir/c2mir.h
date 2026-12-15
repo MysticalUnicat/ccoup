@@ -49,6 +49,27 @@ struct c2mir_decl {
   int static_p;
 };
 
+/* A use of a name declared at file scope, or of a macro. */
+enum c2mir_ref_kind {
+  C2MIR_REF_STRUCT,
+  C2MIR_REF_UNION,
+  C2MIR_REF_ENUM,
+  C2MIR_REF_ENUMERATOR,
+  C2MIR_REF_TYPEDEF,
+  C2MIR_REF_GLOBAL,
+  C2MIR_REF_FUNCTION,
+  C2MIR_REF_MACRO,
+  C2MIR_REF_UNKNOWN, /* not declared */
+};
+
+struct c2mir_ref {
+  enum c2mir_ref_kind kind;
+  const char *name;
+  const char *tag;                /* the enum of an enumerator, NULL if unnamed */
+  const char *fname; int line;    /* of the use; of the macro call if a macro made it */
+  const char *def_fname; int def_line; /* of the declaration; NULL if unknown */
+};
+
 struct c2mir_options {
   c2m_output_t message_output;
   int debug_p, verbose_p, ignore_warnings_p, no_prepro_p, prepro_only_p;
@@ -70,6 +91,11 @@ struct c2mir_options {
      are valid only during the call */
   void (* declaration)(void * user_data, const struct c2mir_decl *decl);
   void * declaration_user_data;
+  /* called for each use of a name, in included files too; needs syntax_only_p
+     to be 0, except for macros */
+  void (* reference)(void * user_data, const struct c2mir_ref *ref);
+  void * reference_user_data;
+  int check_only_p; /* check the code but generate no MIR */
 };
 
 void c2mir_init (MIR_context_t ctx);

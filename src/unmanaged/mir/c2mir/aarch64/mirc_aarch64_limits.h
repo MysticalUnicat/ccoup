@@ -35,4 +35,10 @@ static char limits_str[]
     "#define CHAR_MIN SCHAR_MIN\n"
     "#define CHAR_MAX SCHAR_MAX\n"
     "\n"
+    "/* PATH_MAX and other POSIX limits */\n"
+    "#if defined(__linux__) && __has_include(<bits/posix1_lim.h>)\n"
+    "#include <features.h>\n"
+    "#include <bits/posix1_lim.h>\n"
+    "#endif\n"
+    "\n"
     "#endif /* #ifndef __LIMITS_H */\n";

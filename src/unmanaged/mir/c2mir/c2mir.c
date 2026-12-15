@@ -2186,6 +2186,20 @@ static macro_t new_macro (c2m_ctx_t c2m_ctx, token_t id, VARR (token_t) * params
   return m;
 }
 
+static void report_reference (c2m_ctx_t c2m_ctx, enum c2mir_ref_kind kind, const char *name,
+                              const char *tag, pos_t pos, pos_t def_pos) {
+  struct c2mir_ref ref = {.kind = kind, .name = name, .tag = tag, .fname = pos.fname,
+                          .line = pos.lno, .def_fname = def_pos.fname, .def_line = def_pos.lno};
+
+  if (c2m_options->reference != NULL && pos.fname != NULL)
+    c2m_options->reference (c2m_options->reference_user_data, &ref);
+}
+
+static void report_macro (c2m_ctx_t c2m_ctx, token_t id, macro_t m) {
+  if (m->replacement != NULL) /* not a predefined one */
+    report_reference (c2m_ctx, C2MIR_REF_MACRO, id->repr, NULL, id->pos, m->id->pos);
+}
+
 static void finish_macros (c2m_ctx_t c2m_ctx) {
   pre_ctx_t pre_ctx = c2m_ctx->pre_ctx;
   if (macros != NULL) {
@@ -3176,6 +3190,7 @@ static void process_directive (c2m_ctx_t c2m_ctx) {
       } else {
         macro.id = t;
         skip_if_part_p = HTAB_DO (macro_t, macro_tab, &macro, HTAB_FIND, tab_macro);
+        if (skip_if_part_p) report_macro (c2m_ctx, t, tab_macro);
       }
       t = get_next_pptoken (c2m_ctx);
       if (t->code != '\n') {
@@ -3478,6 +3493,7 @@ static void replace_defined (c2m_ctx_t c2m_ctx, VARR (token_t) * expr_buffer) {
       if ((id = VARR_GET (token_t, expr_buffer, j))->code == T_ID) {
         macro_struct.id = id;
         res = HTAB_DO (macro_t, macro_tab, &macro_struct, HTAB_FIND, tab_macro) ? "1" : "0";
+        if (res[0] == '1') report_macro (c2m_ctx, id, tab_macro);
         VARR_SET (token_t, expr_buffer, i,
                   new_token (c2m_ctx, t->pos, res, T_NUMBER, N_IGNORE));  // ???
         del_tokens (expr_buffer, (int) i + 1, (int) (j - i));
@@ -3493,6 +3509,7 @@ static void replace_defined (c2m_ctx_t c2m_ctx, VARR (token_t) * expr_buffer) {
       if (j >= len || VARR_GET (token_t, expr_buffer, j)->code != ')') continue;
       macro_struct.id = VARR_GET (token_t, expr_buffer, k);
       res = HTAB_DO (macro_t, macro_tab, &macro_struct, HTAB_FIND, tab_macro) ? "1" : "0";
+      if (res[0] == '1') report_macro (c2m_ctx, macro_struct.id, tab_macro);
       VARR_SET (token_t, expr_buffer, i,
                 new_token (c2m_ctx, t->pos, res, T_NUMBER, N_IGNORE));  // ???
       del_tokens (expr_buffer, (int) i + 1, (int) (j - i));
@@ -3906,6 +3923,7 @@ static void processing (c2m_ctx_t c2m_ctx, int ignore_directive_p) {
       continue;
     }
     if (m->params == NULL) { /* macro without parameters */
+      report_macro (c2m_ctx, t, m);
       unget_next_pptoken (c2m_ctx, new_token (c2m_ctx, t->pos, "", T_EOR, N_IGNORE));
 #ifdef C2MIR_PREPRO_DEBUG
       fprintf (stderr, "# push back <EOR>\n");
@@ -3916,6 +3934,7 @@ static void processing (c2m_ctx_t c2m_ctx, int ignore_directive_p) {
       m->ignore_p = TRUE;
       VARR_PUSH (macro_call_t, macro_call_stack, mc);
     } else if ((mc = try_param_macro_call (c2m_ctx, m, t)) != NULL) { /* macro with parameters */
+      report_macro (c2m_ctx, t, m);
       process_replacement (c2m_ctx, mc);
     }
   }
@@ -6710,6 +6729,50 @@ static node_t find_def (c2m_ctx_t c2m_ctx, enum symbol_mode mode, node_t id, nod
   }
 }
 
+/* Report a use of ID if it finds a file-scope declaration from SCOPE on. */
+static void report_symbol (c2m_ctx_t c2m_ctx, enum symbol_mode mode, node_t id, node_t scope) {
+  check_ctx_t check_ctx = c2m_ctx->check_ctx;
+  symbol_t sym;
+  node_t def, def_id;
+  enum c2mir_ref_kind kind;
+  const char *tag = NULL;
+
+  if (c2m_options->reference == NULL) return;
+  while (!symbol_find (c2m_ctx, mode, id, scope, &sym)) {
+    if (scope == NULL) return;
+    scope = ((struct node_scope *) scope->attr)->scope;
+  }
+  if (scope != top_scope) return;
+  def = sym.def_node;
+  switch (def->code) {
+  case N_STRUCT:
+  case N_UNION:
+  case N_ENUM:
+    kind = (def->code == N_STRUCT  ? C2MIR_REF_STRUCT
+            : def->code == N_UNION ? C2MIR_REF_UNION
+                                   : C2MIR_REF_ENUM);
+    def_id = NL_HEAD (def->u.ops);
+    break;
+  case N_ENUM_CONST:
+    kind = C2MIR_REF_ENUMERATOR;
+    def_id = NL_HEAD (def->u.ops);
+    tag = decl_name (NL_HEAD (sym.aux_node->u.ops));
+    break;
+  case N_SPEC_DECL:
+  case N_FUNC_DEF: {
+    struct decl_spec *spec = &((decl_t) def->attr)->decl_spec;
+
+    kind = (spec->typedef_p                ? C2MIR_REF_TYPEDEF
+            : spec->type->mode == TM_FUNC ? C2MIR_REF_FUNCTION
+                                           : C2MIR_REF_GLOBAL);
+    def_id = NL_HEAD (NL_EL (def->u.ops, 1)->u.ops);
+    break;
+  }
+  default: return;
+  }
+  report_reference (c2m_ctx, kind, id->u.s.s, tag, POS (id), POS (def_id));
+}
+
 static node_t process_tag (c2m_ctx_t c2m_ctx, node_t r, node_t id, node_t decl_list) {
   check_ctx_t check_ctx = c2m_ctx->check_ctx;
   symbol_t sym;
@@ -6740,6 +6803,12 @@ static node_t process_tag (c2m_ctx_t c2m_ctx, node_t r, node_t id, node_t decl_l
       SWAP (r->u.ops, sym.def_node->u.ops, temp);
     }
     r = sym.def_node;
+  }
+  if (decl_list->code == N_IGNORE) {
+    if (found_p)
+      report_symbol (c2m_ctx, S_TAG, id, scope);
+    else
+      report_reference (c2m_ctx, C2MIR_REF_UNKNOWN, id->u.s.s, NULL, POS (id), no_pos);
   }
   return r;
 }
@@ -6983,6 +7052,7 @@ static struct decl_spec check_decl_spec (c2m_ctx_t c2m_ctx, node_t r, node_t dec
         decl->used_p = TRUE;
         assert (decl->decl_spec.typedef_p);
         *type = *decl->decl_spec.type;
+        report_symbol (c2m_ctx, S_REGULAR, n, skip_struct_scopes (curr_scope));
       }
       break;
     }
@@ -8773,8 +8843,10 @@ static void check (c2m_ctx_t c2m_ctx, node_t r, node_t context) {
     op1 = find_def (c2m_ctx, S_REGULAR, r, curr_scope, &aux_node);
     e = create_expr (c2m_ctx, r);
     e->def_node = op1;
+    report_symbol (c2m_ctx, S_REGULAR, r, curr_scope);
     if (op1 == NULL) {
       error (c2m_ctx, POS (r), "undeclared identifier %s", r->u.s.s);
+      report_reference (c2m_ctx, C2MIR_REF_UNKNOWN, r->u.s.s, NULL, POS (r), no_pos);
     } else if (op1->code == N_IGNORE) {
       e->type->mode = TM_BASIC;
       e->type->u.basic_type = TP_INT;
@@ -9421,6 +9493,7 @@ static void check (c2m_ctx_t c2m_ctx, node_t r, node_t context) {
       va_arg_p = str_eq_p (op1->u.s.s, BUILTIN_VA_ARG);
       va_start_p = str_eq_p (op1->u.s.s, BUILTIN_VA_START);
       if (!va_arg_p && !va_start_p && !alloca_p) {
+        report_reference (c2m_ctx, C2MIR_REF_UNKNOWN, op1->u.s.s, NULL, POS (op1), no_pos);
         /* N_SPEC_DECL (N_SHARE (N_LIST (N_INT)), N_DECL (N_ID, N_FUNC (N_LIST)), N_IGNORE,
            N_IGNORE, N_IGNORE) */
         spec_list = new_node (c2m_ctx, N_LIST);
@@ -14439,7 +14512,7 @@ int c2mir_compile (MIR_context_t ctx, struct c2mir_options *ops, int (*getc_func
         if (c2m_options->debug_p) print_node (c2m_ctx, c2m_options->message_output, r, 0, FALSE);
         if (c2m_options->verbose_p && c2m_options->message_output != NULL)
           output_printf (c2m_ctx, c2m_options->message_output, "C2MIR context checker - FAIL\n");
-      } else {
+      } else if (!c2m_options->check_only_p) {
         if (c2m_options->debug_p) print_node (c2m_ctx, c2m_options->message_output, r, 0, TRUE);
         if (c2m_options->verbose_p && c2m_options->message_output != NULL)
           output_printf (c2m_ctx, c2m_options->message_output, "  C2MIR context checker end -- %.0f usec\n",
