@@ -29,6 +29,7 @@ test: ccoup
 	sh tests/run.sh
 	sh tests/write.sh
 	sh tests/query.sh
+	sh tests/new.sh
 	sh tests/decls.sh
 	sh tests/deps.sh
 	sh tests/includes.sh

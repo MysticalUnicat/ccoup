@@ -3,13 +3,18 @@
 Piece 1: a FUSE view of a naked Ccoup project.
 
     make                      # needs libfuse3-dev
-    ./ccoup <project-dir> <mountpoint> [-D...]
+    ./ccoup new <project-dir> <mountpoint>       # make an empty project and mount it
+    ./ccoup <project-dir> <mountpoint> [-D...]   # mount a project
     fusermount3 -u <mountpoint>
     make test
 
     ./ccoup decls <project-dir> <file> [-D...]   # list the declarations in a file
     ./ccoup deps <project-dir> <file> [-D...]    # list what a file uses
     ./ccoup includes <project-dir> <file> [-D...]  # work out a file's #include lines
+
+`new` makes a project with a `main` that does nothing, a `Makefile` and the
+directories below. The name of the project is that of its directory, which must be
+new or empty. The mountpoint is made too if it does not exist.
 
 `decls` parses the file, given relative to the project, with MIR's C front end
 (in `src/unmanaged/mir`) and prints one line per declaration in it:

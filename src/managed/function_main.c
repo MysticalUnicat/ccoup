@@ -15,9 +15,12 @@
 #include "function_cmd_decls.h"
 #include "function_cmd_deps.h"
 #include "function_cmd_includes.h"
+#include "function_new_project.h"
 /* Ccoup, piece 1: a FUSE view of a "naked" Ccoup project.
  *
  *   ccoup <project-dir> <mountpoint> [-D...] [fuse options]
+ *   ccoup new <project-dir> <mountpoint> [-D...] [fuse options]
+ *                                      make an empty project and mount it
  *   ccoup decls <project-dir> <file> [-D...]   list the declarations in a file
  *   ccoup deps <project-dir> <file> [-D...]    list what a file uses
  *   ccoup includes <project-dir> <file> [-D...]
@@ -40,8 +43,14 @@
  */
 int main(int argc, char *argv[])
 {
+    int is_new = argc > 1 && strcmp(argv[1], "new") == 0;
+    if (is_new) { /* the rest is the same */
+        argv[1] = argv[0];
+        argv++;
+        argc--;
+    }
     int (*cmd)(const char *, const char *, char **, size_t) =
-        argc < 2                         ? NULL
+        argc < 2 || is_new               ? NULL
         : !strcmp(argv[1], "decls")    ? cmd_decls
         : !strcmp(argv[1], "deps")     ? cmd_deps
         : !strcmp(argv[1], "includes") ? cmd_includes
@@ -61,7 +70,7 @@ int main(int argc, char *argv[])
         argv[argc = n] = NULL;
     if (bad) {
         fprintf(stderr,
-                "usage: %s <project-dir> <mountpoint> [-D<name>[=<value>]...] "
+                "usage: %s [new] <project-dir> <mountpoint> [-D<name>[=<value>]...] "
                 "[fuse options]\n"
                 "       %s decls|deps|includes <project-dir> <file> "
                 "[-D<name>[=<value>]...]\n",
@@ -70,6 +79,8 @@ int main(int argc, char *argv[])
     }
     if (cmd)
         return cmd(argv[2], argv[3], project_defines, n_project_defines);
+    if (is_new && new_project(argv[1], argv[2]) != 0)
+        return 1;
     root_fd = open(argv[1], O_RDONLY | O_DIRECTORY);
     if (root_fd < 0) {
         perror(argv[1]);
