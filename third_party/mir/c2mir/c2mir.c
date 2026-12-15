@@ -5520,7 +5520,8 @@ static void report_declaration (c2m_ctx_t c2m_ctx, node_t r, size_t start) {
   if (c2m_options->declaration == NULL) return;
   decl.fname = first.fname;
   decl.first_line = first.lno;
-  decl.last_line = last.lno;
+  /* a macro can make the last token come from elsewhere */
+  decl.last_line = last.fname == first.fname && last.lno > first.lno ? last.lno : first.lno;
   for (node_t el = func_def_p ? r : r->code == N_LIST ? NL_HEAD (r->u.ops) : NULL; el != NULL;
        el = func_def_p ? NULL : NL_NEXT (el)) {
     node_t specs, declarator, op;
