@@ -26,7 +26,11 @@ Everything in the project is passed through read/write. Added on top:
 
     /query/prefix/<prefix>.c   read-only; every declaration in include/*/ and
                                src/managed/ whose name starts with <prefix>,
-                               concatenated, each preceded by `// ccoup from: <path>`
+                               concatenated, each preceded by `// ccoup <type> <name>`,
+                               for example `// ccoup function vec_push`
+
+`#include` lines, `#pragma once` and empty `// ccoup` lines are left out of the
+query output; the files themselves keep them.
 
 The prefix matches the C name in every namespace (not the file name), ignoring case: `vec_.c` gives `vec_push`
 but not `struct vec`; `vec.c` gives both. The query is regenerated on every open.

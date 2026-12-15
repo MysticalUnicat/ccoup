@@ -16,6 +16,7 @@
 #define FUSE_USE_VERSION 31
 #define _GNU_SOURCE
 #include <fuse.h>
+#include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -146,7 +147,104 @@ static int decl_cmp(const void *a, const void *b)
     return strcmp(x->path, y->path);
 }
 
-static int append_file(struct buf *b, const char *path)
+/* Skip spaces and tabs. */
+static const char *skip_ws(const char *s, const char *end)
+{
+    while (s < end && (*s == ' ' || *s == '\t'))
+        s++;
+    return s;
+}
+
+/* If s starts with word (as a whole word), return what follows, else NULL. */
+static const char *skip_word(const char *s, const char *end, const char *word)
+{
+    size_t n = strlen(word);
+    if ((size_t)(end - s) < n || memcmp(s, word, n) != 0)
+        return NULL;
+    s += n;
+    if (s < end && (isalnum((unsigned char)*s) || *s == '_'))
+        return NULL;
+    return s;
+}
+
+static int is_blank(const char *s, const char *end)
+{
+    while (s < end && isspace((unsigned char)*s))
+        s++;
+    return s == end;
+}
+
+/* Lines that only matter to the file on disk and are left out of views:
+ * #include, #pragma once, and "// ccoup" with no directive after it. */
+static int is_hidden_line(const char *s, const char *end)
+{
+    const char *p;
+    s = skip_ws(s, end);
+    if (s < end && *s == '#') {
+        s = skip_ws(s + 1, end);
+        if (skip_word(s, end, "include"))
+            return 1;
+        p = skip_word(s, end, "pragma");
+        p = p ? skip_word(skip_ws(p, end), end, "once") : NULL;
+        return p && is_blank(p, end);
+    }
+    if (end - s < 2 || s[0] != '/' || s[1] != '/')
+        return 0;
+    p = skip_word(skip_ws(s + 2, end), end, "ccoup");
+    return p && is_blank(p, end);
+}
+
+/* Whether a block comment is open after this line, given whether one was
+ * open before it. Skips over strings, character constants and // comments. */
+static int comment_after(const char *s, const char *end, int open)
+{
+    char quote = 0;
+    for (; s < end; s++) {
+        char next = s + 1 < end ? s[1] : 0;
+        if (open) {
+            if (*s == '*' && next == '/') {
+                open = 0;
+                s++;
+            }
+        } else if (quote) {
+            if (*s == '\\')
+                s++;
+            else if (*s == quote)
+                quote = 0;
+        } else if (*s == '"' || *s == '\'') {
+            quote = *s;
+        } else if (*s == '/' && next == '/') {
+            break;
+        } else if (*s == '/' && next == '*') {
+            open = 1;
+            s++;
+        }
+    }
+    return open;
+}
+
+/* Append a declaration file's text without its hidden lines, and without
+ * the blank lines left at the top. */
+static int append_decl_text(struct buf *out, const char *s, size_t len)
+{
+    const char *end = s + len;
+    int in_comment = 0, started = 0, rc = 0;
+    while (!rc && s < end) {
+        const char *nl = memchr(s, '\n', (size_t)(end - s));
+        const char *next = nl ? nl + 1 : end;
+        int hide = !in_comment &&
+                   (is_hidden_line(s, next) || (!started && is_blank(s, next)));
+        in_comment = comment_after(s, next, in_comment);
+        if (!hide) {
+            started = 1;
+            rc = buf_add(out, s, (size_t)(next - s));
+        }
+        s = next;
+    }
+    return rc;
+}
+
+static int read_file(struct buf *b, const char *path)
 {
     int fd = openat(root_fd, path, O_RDONLY);
     if (fd < 0)
@@ -160,8 +258,27 @@ static int append_file(struct buf *b, const char *path)
     if (n < 0)
         rc = -errno;
     close(fd);
-    if (!rc && b->len && b->data[b->len - 1] != '\n')
-        rc = buf_str(b, "\n");
+    return rc;
+}
+
+/* Append "// ccoup <type> <name>" and the declaration's text. */
+static int append_decl(struct buf *out, const struct decl *d)
+{
+    const char *ns = namespaces[d->ns];
+    const char *name = strrchr(d->path, '/') + 1 + strlen(ns);
+    char line[PATH_MAX + 64];
+    struct buf text = {0};
+
+    snprintf(line, sizeof line, "\n// ccoup %.*s %.*s\n",
+             (int)strlen(ns) - 1, ns, (int)(strrchr(name, '.') - name), name);
+    int rc = read_file(&text, d->path);
+    if (!rc)
+        rc = buf_str(out, line);
+    if (!rc)
+        rc = append_decl_text(out, text.data, text.len);
+    if (!rc && out->data[out->len - 1] != '\n')
+        rc = buf_str(out, "\n");
+    free(text.data);
     return rc;
 }
 
@@ -200,11 +317,8 @@ static int render_prefix(const char *prefix, struct buf *out)
              prefix, ds.n);
     if (!rc)
         rc = buf_str(out, line);
-    for (size_t i = 0; !rc && i < ds.n; i++) {
-        snprintf(line, sizeof line, "\n// ccoup from: %s\n", ds.v[i].path);
-        if (!(rc = buf_str(out, line)))
-            rc = append_file(out, ds.v[i].path);
-    }
+    for (size_t i = 0; !rc && i < ds.n; i++)
+        rc = append_decl(out, &ds.v[i]);
     free(ds.v);
     return rc;
 }
