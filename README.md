@@ -7,6 +7,14 @@ Piece 1: a FUSE view of a naked Ccoup project.
     fusermount3 -u <mountpoint>
     make test
 
+    ./ccoup decls <project-dir> <file>   # list the declarations in a file
+
+`decls` parses the file, given relative to the project, with MIR's C front end
+(in `third_party/mir`) and prints one line per declaration in it:
+
+    $ ./ccoup decls example/demo src/managed/function_vec_push.c
+    function vec_push 5-11 definition
+
 ## Project layout
 
     include/<project_name>/*.h   one header per declaration

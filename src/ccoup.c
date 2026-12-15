@@ -2,6 +2,7 @@
  * Ccoup, piece 1: a FUSE view of a "naked" Ccoup project.
  *
  *   ccoup <project-dir> <mountpoint> [fuse options]
+ *   ccoup decls <project-dir> <file>   list the declarations in a file
  *
  * Every real file and directory of the project is passed through as is.
  * One virtual tree is added on top:
@@ -28,6 +29,7 @@
 #include <sys/time.h>
 #include <time.h>
 #include <unistd.h>
+#include "parse.h"
 
 static int root_fd = -1;
 
@@ -634,13 +636,37 @@ static const struct fuse_operations ops = {
     .readlink = cc_readlink,
 };
 
+/* ---------- command line ---------- */
+
+static void print_decl(void *arg, const struct parsed_decl *d)
+{
+    (void)arg;
+    printf("%s %s %d-%d %s%s\n", d->type, d->name ? d->name : "(unnamed)",
+           d->first_line, d->last_line,
+           d->is_definition ? "definition" : "forward",
+           d->is_static ? " static" : "");
+}
+
+static int cmd_decls(const char *project, const char *file)
+{
+    int rc = parse_file(project, file, print_decl, NULL);
+    if (rc < 0)
+        fprintf(stderr, "%s/%s: %s\n", project, file, strerror(-rc));
+    return rc ? 1 : 0;
+}
+
 int main(int argc, char *argv[])
 {
-    if (argc < 3) {
-        fprintf(stderr, "usage: %s <project-dir> <mountpoint> [fuse options]\n",
-                argv[0]);
+    int decls = argc > 1 && strcmp(argv[1], "decls") == 0;
+    if (decls ? argc != 4 : argc < 3) {
+        fprintf(stderr,
+                "usage: %s <project-dir> <mountpoint> [fuse options]\n"
+                "       %s decls <project-dir> <file>\n",
+                argv[0], argv[0]);
         return 2;
     }
+    if (decls)
+        return cmd_decls(argv[2], argv[3]);
     root_fd = open(argv[1], O_RDONLY | O_DIRECTORY);
     if (root_fd < 0) {
         perror(argv[1]);
