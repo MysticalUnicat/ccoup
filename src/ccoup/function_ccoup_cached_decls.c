@@ -17,32 +17,35 @@
 #include "function_ccoup_cache_entry.h"
 #include "function_ccoup_clear.h"
 #include "function_ccoup_is_current.h"
-int ccoup_cached_decls(const char *project, const char *file, ccoup_parsed_decl_fn *fn,
-                       void *arg)
-{
-    int rc;
-    pthread_mutex_lock(&ccoup_decl_cache_lock);
-    struct ccoup_entry *e = ccoup_cache_entry(&ccoup_decl_cache, file);
-    if (!e) {
-        pthread_mutex_unlock(&ccoup_decl_cache_lock);
-        return -ENOMEM;
-    }
-    if (!ccoup_is_current(e)) {
-        ccoup_clear(e);
-        clock_gettime(CLOCK_REALTIME, &e->parsed);
-        struct ccoup_parse_options options = {
-            .decl = ccoup_add_decl, .dep = ccoup_add_dep, .arg = e, .quiet = 1,
-            .defines = ccoup_project_defines, .n_defines = ccoup_n_project_defines,
-        };
-        e->result = ccoup_parse_file(project, file, &options);
-    }
-    rc = e->result;
-    if (e->out_of_memory) {
-        ccoup_clear(e);
-        rc = -ENOMEM;
-    }
-    for (size_t i = 0; i < e->n_decls; i++)
-        fn(arg, &e->decls[i]);
+int ccoup_cached_decls(const char *project, const char *file, ccoup_parsed_decl_fn *fn, void *arg) {
+  int rc;
+  pthread_mutex_lock(&ccoup_decl_cache_lock);
+  struct ccoup_entry *e = ccoup_cache_entry(&ccoup_decl_cache, file);
+  if (!e) {
     pthread_mutex_unlock(&ccoup_decl_cache_lock);
-    return rc;
+    return -ENOMEM;
+  }
+  if (!ccoup_is_current(e)) {
+    ccoup_clear(e);
+    clock_gettime(CLOCK_REALTIME, &e->parsed);
+    struct ccoup_parse_options options = {
+      .decl = ccoup_add_decl,
+      .dep = ccoup_add_dep,
+      .arg = e,
+      .quiet = 1,
+      .defines = ccoup_project_defines,
+      .n_defines = ccoup_n_project_defines,
+    };
+    e->result = ccoup_parse_file(project, file, &options);
+  }
+  rc = e->result;
+  if (e->out_of_memory) {
+    ccoup_clear(e);
+    rc = -ENOMEM;
+  }
+  for (size_t i = 0; i < e->n_decls; i++) {
+    fn(arg, &e->decls[i]);
+  }
+  pthread_mutex_unlock(&ccoup_decl_cache_lock);
+  return rc;
 }

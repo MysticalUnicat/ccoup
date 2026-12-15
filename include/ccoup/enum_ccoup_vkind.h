@@ -1,11 +1,11 @@
 // ccoup
 #pragma once
 enum ccoup_vkind {
-    CCOUP_V_NONE,
-    CCOUP_V_QUERY,       /* /query */
-    CCOUP_V_QUERY_TYPE,  /* /query/<type> */
-    CCOUP_V_VIEW,        /* /query/<type>/<name>.c, /src/<module>.c or /src.c */
-    CCOUP_V_FAILED,      /* /query/failed */
-    CCOUP_V_FAILED_VIEW, /* /query/failed/<id> */
-    CCOUP_V_FAILED_FILE, /* /query/failed/<id>/<file> */
+  CCOUP_V_NONE,
+  CCOUP_V_QUERY,       /* /query */
+  CCOUP_V_QUERY_TYPE,  /* /query/<type> */
+  CCOUP_V_VIEW,        /* /query/<type>/<name>.c, /src/<module>.c or /src.c */
+  CCOUP_V_FAILED,      /* /query/failed */
+  CCOUP_V_FAILED_VIEW, /* /query/failed/<id> */
+  CCOUP_V_FAILED_FILE, /* /query/failed/<id>/<file> */
 };

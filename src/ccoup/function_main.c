@@ -43,63 +43,63 @@
  * names are trusted; files under src/unmanaged/ are parsed to find what they
  * define.
  */
-int main(int argc, char *argv[])
-{
-    int is_new = argc > 1 && strcmp(argv[1], "new") == 0;
-    if (is_new) { /* the rest is the same */
-        argv[1] = argv[0];
-        argv++;
-        argc--;
-    }
-    int (*cmd)(const char *, const char *, char **, size_t) =
-        argc < 2 || is_new               ? NULL
-        : !strcmp(argv[1], "decls")    ? ccoup_cmd_decls
-        : !strcmp(argv[1], "deps")     ? ccoup_cmd_deps
-        : !strcmp(argv[1], "includes") ? ccoup_cmd_includes
-                                         : NULL;
-    int is_promote = !is_new && argc > 1 && strcmp(argv[1], "promote") == 0;
-    int has_name = is_promote && argc > 3 && argv[3][0] != '-';
-    int has_module = has_name && argc > 5 && argv[5][0] != '-';
-    int n = is_promote ? (has_module ? 6
-                          : has_name ? 5
-                                     : 3)
-            : cmd      ? 4
-                       : 3,
-        bad = argc < n;
-    ccoup_project_defines = calloc((size_t)argc + 1, sizeof *ccoup_project_defines);
-    if (!ccoup_project_defines)
-        return 1;
-    for (int i = n; i < argc; i++)
-        if (strncmp(argv[i], "-D", 2) == 0 && argv[i][2])
-            ccoup_project_defines[ccoup_n_project_defines++] = argv[i] + 2;
-        else if (cmd || is_promote)
-            bad = 1;
-        else
-            argv[n++] = argv[i]; /* for FUSE */
-    if (!cmd && !is_promote && !bad)
-        argv[argc = n] = NULL;
-    if (bad) {
-        fprintf(stderr,
-                "usage: %s [new] <project-dir> <mountpoint> [-D<name>[=<value>]...] "
-                "[fuse options]\n"
-                "       %s decls|deps|includes <project-dir> <file> "
-                "[-D<name>[=<value>]...]\n"
-                "       %s promote <project-dir> [<type> <name> [<module>]] "
-                "[-D<name>[=<value>]...]\n",
-                argv[0], argv[0], argv[0]);
-        return 2;
-    }
-    if (cmd)
-        return cmd(argv[2], argv[3], ccoup_project_defines, ccoup_n_project_defines);
-    if (is_promote)
-        return !ccoup_open_project(argv[2]) ||
-               ccoup_cmd_promote(has_name ? argv[3] : NULL, has_name ? argv[4] : NULL,
-                                 has_module ? argv[5] : NULL);
-    if (is_new && ccoup_new_project(argv[1], argv[2]) != 0)
-        return 1;
-    if (!ccoup_open_project(argv[1]))
-        return 1;
-    /* Drop the project dir from argv; the rest goes to FUSE. */
+int main(int argc, char *argv[]) {
+  int is_new = argc > 1 && strcmp(argv[1], "new") == 0;
+  if (is_new) { /* the rest is the same */
     argv[1] = argv[0];
-    return fuse_main(argc - 1, argv + 1, &ccoup_fuse_ops, NULL);
+    argv++;
+    argc--;
+  }
+  int (*cmd)(const char *, const char *, char **, size_t) = argc < 2 || is_new             ? NULL
+                                                            : !strcmp(argv[1], "decls")    ? ccoup_cmd_decls
+                                                            : !strcmp(argv[1], "deps")     ? ccoup_cmd_deps
+                                                            : !strcmp(argv[1], "includes") ? ccoup_cmd_includes
+                                                                                           : NULL;
+  int is_promote = !is_new && argc > 1 && strcmp(argv[1], "promote") == 0;
+  int has_name = is_promote && argc > 3 && argv[3][0] != '-';
+  int has_module = has_name && argc > 5 && argv[5][0] != '-';
+  int n = is_promote ? (has_module ? 6 : has_name ? 5 : 3) : cmd ? 4 : 3, bad = argc < n;
+  ccoup_project_defines = calloc((size_t)argc + 1, sizeof *ccoup_project_defines);
+  if (!ccoup_project_defines) {
+    return 1;
+  }
+  for (int i = n; i < argc; i++) {
+    if (strncmp(argv[i], "-D", 2) == 0 && argv[i][2]) {
+      ccoup_project_defines[ccoup_n_project_defines++] = argv[i] + 2;
+    } else if (cmd || is_promote) {
+      bad = 1;
+    } else {
+      argv[n++] = argv[i]; /* for FUSE */
+    }
+  }
+  if (!cmd && !is_promote && !bad) {
+    argv[argc = n] = NULL;
+  }
+  if (bad) {
+    fprintf(stderr,
+            "usage: %s [new] <project-dir> <mountpoint> [-D<name>[=<value>]...] "
+            "[fuse options]\n"
+            "       %s decls|deps|includes <project-dir> <file> "
+            "[-D<name>[=<value>]...]\n"
+            "       %s promote <project-dir> [<type> <name> [<module>]] "
+            "[-D<name>[=<value>]...]\n",
+            argv[0], argv[0], argv[0]);
+    return 2;
+  }
+  if (cmd) {
+    return cmd(argv[2], argv[3], ccoup_project_defines, ccoup_n_project_defines);
+  }
+  if (is_promote) {
+    return !ccoup_open_project(argv[2]) ||
+           ccoup_cmd_promote(has_name ? argv[3] : NULL, has_name ? argv[4] : NULL, has_module ? argv[5] : NULL);
+  }
+  if (is_new && ccoup_new_project(argv[1], argv[2]) != 0) {
+    return 1;
+  }
+  if (!ccoup_open_project(argv[1])) {
+    return 1;
+  }
+  /* Drop the project dir from argv; the rest goes to FUSE. */
+  argv[1] = argv[0];
+  return fuse_main(argc - 1, argv + 1, &ccoup_fuse_ops, NULL);
 }

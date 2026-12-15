@@ -25,54 +25,54 @@
 #include "function_ccoup_read_failed.h"
 #include "function_ccoup_rel.h"
 #include "function_ccoup_virtual_kind.h"
-static int ccoup_fuse_getattr(const char *path, struct stat *st,
-                              struct fuse_file_info *fi)
-{
-    char name[NAME_MAX + 1];
-    const struct ccoup_view_handle *h = fi ? ccoup_handle_of(fi) : NULL;
-    if (h && h->fd >= 0)
-        return fstat(h->fd, st) ? -errno : 0;
-    enum ccoup_vkind kind = ccoup_virtual_kind(path, name, sizeof name);
-    if (kind == CCOUP_V_NONE) {
-        if (ccoup_is_virtual(path))
-            return -ENOENT;
-        return fstatat(ccoup_root_fd, ccoup_rel(path), st, AT_SYMLINK_NOFOLLOW) ? -errno
-                                                                                : 0;
+static int ccoup_fuse_getattr(const char *path, struct stat *st, struct fuse_file_info *fi) {
+  char name[NAME_MAX + 1];
+  const struct ccoup_view_handle *h = fi ? ccoup_handle_of(fi) : NULL;
+  if (h && h->fd >= 0) {
+    return fstat(h->fd, st) ? -errno : 0;
+  }
+  enum ccoup_vkind kind = ccoup_virtual_kind(path, name, sizeof name);
+  if (kind == CCOUP_V_NONE) {
+    if (ccoup_is_virtual(path)) {
+      return -ENOENT;
     }
-    memset(st, 0, sizeof *st);
-    st->st_uid = getuid();
-    st->st_gid = getgid();
-    if (kind == CCOUP_V_VIEW || kind == CCOUP_V_FAILED_FILE) {
-        int rc = 0;
-        struct ccoup_buf b = {0};
-        st->st_nlink = 1;
-        st->st_mode = S_IFREG | (kind == CCOUP_V_VIEW ? 0644 : 0444);
-        if (kind == CCOUP_V_FAILED_FILE) {
-            rc = ccoup_read_failed(name, &b, 0);
-            st->st_size = (off_t)b.len;
-            free(b.data);
-        } else {
-            pthread_mutex_lock(&ccoup_query_lock);
-            struct ccoup_view *v = ccoup_new_view(name, "00000000", &rc);
-            if (v) {
-                st->st_size = (off_t)v->text.len;
-                st->st_mtim = st->st_ctim = st->st_atim = v->mtime;
-            }
-            ccoup_free_view(v);
-            pthread_mutex_unlock(&ccoup_query_lock);
-        }
-        if (h && h->is_dirty)
-            st->st_size = (off_t)h->b.len;
-        return rc;
+    return fstatat(ccoup_root_fd, ccoup_rel(path), st, AT_SYMLINK_NOFOLLOW) ? -errno : 0;
+  }
+  memset(st, 0, sizeof *st);
+  st->st_uid = getuid();
+  st->st_gid = getgid();
+  if (kind == CCOUP_V_VIEW || kind == CCOUP_V_FAILED_FILE) {
+    int rc = 0;
+    struct ccoup_buf b = {0};
+    st->st_nlink = 1;
+    st->st_mode = S_IFREG | (kind == CCOUP_V_VIEW ? 0644 : 0444);
+    if (kind == CCOUP_V_FAILED_FILE) {
+      rc = ccoup_read_failed(name, &b, 0);
+      st->st_size = (off_t)b.len;
+      free(b.data);
+    } else {
+      pthread_mutex_lock(&ccoup_query_lock);
+      struct ccoup_view *v = ccoup_new_view(name, "00000000", &rc);
+      if (v) {
+        st->st_size = (off_t)v->text.len;
+        st->st_mtim = st->st_ctim = st->st_atim = v->mtime;
+      }
+      ccoup_free_view(v);
+      pthread_mutex_unlock(&ccoup_query_lock);
     }
-    st->st_mode = S_IFDIR | 0555;
-    st->st_nlink = 2;
-    if (kind == CCOUP_V_FAILED_VIEW) {
-        pthread_mutex_lock(&ccoup_query_lock);
-        struct ccoup_view *v = ccoup_find_view(name);
-        int found = v && v->failed;
-        pthread_mutex_unlock(&ccoup_query_lock);
-        return found ? 0 : -ENOENT;
+    if (h && h->is_dirty) {
+      st->st_size = (off_t)h->b.len;
     }
-    return 0;
+    return rc;
+  }
+  st->st_mode = S_IFDIR | 0555;
+  st->st_nlink = 2;
+  if (kind == CCOUP_V_FAILED_VIEW) {
+    pthread_mutex_lock(&ccoup_query_lock);
+    struct ccoup_view *v = ccoup_find_view(name);
+    int found = v && v->failed;
+    pthread_mutex_unlock(&ccoup_query_lock);
+    return found ? 0 : -ENOENT;
+  }
+  return 0;
 }

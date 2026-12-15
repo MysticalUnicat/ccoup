@@ -1,0 +1,11 @@
+BasedOnStyle: LLVM
+ColumnLimit: 120
+ConstructorInitializerIndentWidth: 2
+ContinuationIndentWidth: 2
+AllowShortFunctionsOnASingleLine: None
+AlignEscapedNewlines: LeftWithLastLine
+InsertBraces: true
+AlignConsecutiveMacros: true
+AlignArrayOfStructures: Left
+AllowShortEnumsOnASingleLine: false
+SortIncludes: Never

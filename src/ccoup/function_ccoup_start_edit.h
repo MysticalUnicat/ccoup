@@ -15,24 +15,22 @@
 #include "function_ccoup_read_marker.h"
 #include "function_ccoup_skip_word.h"
 /* Fill in an edit from its marker, or from what it has become since. */
-static void ccoup_start_edit(struct ccoup_edit *e)
-{
-    char module[NAME_MAX + 1], header[PATH_MAX];
-    ccoup_read_marker(e->marker, e->module, e->type, e->name);
-    if (e->old) {
-        const char *path = e->old->path;
-        snprintf(e->type, sizeof e->type, "%s", e->old->type);
-        snprintf(e->name, sizeof e->name, "%s", e->old->name);
-        e->is_static = strncmp(path, "src/", 4) == 0 && path[strlen(path) - 1] == 'h';
-        ccoup_module_of(module, sizeof module, path);
-        ccoup_decl_path(header, "include", module, e->type, e->name, 'h');
-        if (path[strlen(path) - 1] == 'c' &&
-            ccoup_file_present(ccoup_project_path, NULL, header))
-            snprintf(e->old_header, sizeof e->old_header, "%s", header);
-    } else {
-        const char *code = ccoup_code_start(e->text),
-                   *end = ccoup_code_until(code, "{;=(");
-        e->is_static = end && ccoup_skip_word(code, end, "static") != NULL;
+static void ccoup_start_edit(struct ccoup_edit *e) {
+  char module[NAME_MAX + 1], header[PATH_MAX];
+  ccoup_read_marker(e->marker, e->module, e->type, e->name);
+  if (e->old) {
+    const char *path = e->old->path;
+    snprintf(e->type, sizeof e->type, "%s", e->old->type);
+    snprintf(e->name, sizeof e->name, "%s", e->old->name);
+    e->is_static = strncmp(path, "src/", 4) == 0 && path[strlen(path) - 1] == 'h';
+    ccoup_module_of(module, sizeof module, path);
+    ccoup_decl_path(header, "include", module, e->type, e->name, 'h');
+    if (path[strlen(path) - 1] == 'c' && ccoup_file_present(ccoup_project_path, NULL, header)) {
+      snprintf(e->old_header, sizeof e->old_header, "%s", header);
     }
-    ccoup_place_edit(e);
+  } else {
+    const char *code = ccoup_code_start(e->text), *end = ccoup_code_until(code, "{;=(");
+    e->is_static = end && ccoup_skip_word(code, end, "static") != NULL;
+  }
+  ccoup_place_edit(e);
 }
