@@ -12,10 +12,10 @@ check() { # check <project> <file> <expected output>
 }
 
 demo=$here/example/demo
-check "$demo" src/managed/function_vec_push.c "function vec_push 5-11 definition"
-check "$demo" src/managed/function_vec_grow.h "function vec_grow 5-9 definition static"
-check "$demo" src/managed/function_main.c "function main 6-14 definition"
-check "$demo" src/managed/global_vec_pushes.c "global vec_pushes 3-3 definition"
+check "$demo" src/demo/function_vec_push.c "function vec_push 5-11 definition"
+check "$demo" src/demo/function_vec_grow.h "function vec_grow 5-9 definition static"
+check "$demo" src/demo/function_main.c "function main 6-14 definition"
+check "$demo" src/demo/global_vec_pushes.c "global vec_pushes 3-3 definition"
 check "$demo" include/demo/function_vec_push.h "function vec_push 4-4 forward"
 check "$demo" include/demo/global_vec_pushes.h "global vec_pushes 3-3 forward"
 check "$demo" include/demo/struct_vec.h "struct vec 4-4 definition"

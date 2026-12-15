@@ -4,10 +4,9 @@ set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 cp -r "$here/example/demo" "$work/demo"
-mkdir "$work/mnt" "$work/mnt2"
+mkdir "$work/mnt"
 "$here/ccoup" "$work/demo" "$work/mnt" -DFROM_MAKEFILE
-trap 'fusermount3 -u "$work/mnt2" 2>/dev/null || :
-fusermount3 -u "$work/mnt" 2>/dev/null || umount "$work/mnt"; rm -rf "$work"' EXIT
+trap 'fusermount3 -u "$work/mnt" 2>/dev/null || umount "$work/mnt"; rm -rf "$work"' EXIT
 p=$work/demo
 v=$work/mnt/query/prefix
 x=$work/mnt/query/failed
@@ -40,10 +39,10 @@ get vec; put vec
 [ "$(stat -c %Y "$v/vec.c")" = "$(date -d 2001-01-01 +%s)" ] || fail "time of a view"
 
 # Edit a body. Includes follow the code. The same copy can be saved again.
-chmod 600 "$p/src/managed/function_vec_push.c"
+chmod 600 "$p/src/demo/function_vec_push.c"
 get vec_
 sed -i 's/vec_pushes++;/vec_pushes += (int)strlen("x");/' "$work/vec_.c"; put vec_
-file src/managed/function_vec_push.c '// ccoup
+file src/demo/function_vec_push.c '// ccoup
 #include "demo/function_vec_push.h"
 #include <string.h>
 #include "demo/global_vec_pushes.h"
@@ -56,9 +55,9 @@ void vec_push(struct vec *v, int x)
     v->data[v->len++] = x;
     vec_pushes += (int)strlen("x");
 }'
-[ "$(stat -c %a "$p/src/managed/function_vec_push.c")" = 600 ] || fail "permissions lost"
+[ "$(stat -c %a "$p/src/demo/function_vec_push.c")" = 600 ] || fail "permissions lost"
 sed -i 's/(int)strlen("x")/1/' "$work/vec_.c"; put vec_
-grep -q 'string.h' "$p/src/managed/function_vec_push.c" && fail "unneeded include left"
+grep -q 'string.h' "$p/src/demo/function_vec_push.c" && fail "unneeded include left"
 make -s -C "$p" >/dev/null 2>&1 && "$p/demo" | grep -q 'pushes=10' || fail "demo broken"
 
 # 1. A new signature goes to the header, which keeps its comment.
@@ -85,7 +84,7 @@ block vec_ 'struct vec_x' 'struct vec_x { vec_t v; };'
 block vec_ 'typedef vec_t' 'typedef struct vec vec_t;'
 block vec_ 'global vec_g' 'const char vec_g[] = "{;";'
 put vec_
-file src/managed/function_vec_pop.c '// ccoup
+file src/demo/function_vec_pop.c '// ccoup
 #include "demo/function_vec_pop.h"
 #include "demo/enum_vec_e.h"
 #include "demo/struct_vec.h"
@@ -106,7 +105,7 @@ struct vec_x { vec_t v; };'
 file include/demo/global_vec_g.h '// ccoup
 #pragma once
 extern const char vec_g[];'
-[ -f "$p/src/managed/function_vec_last.h" ] || fail "static function"
+[ -f "$p/src/demo/function_vec_last.h" ] || fail "static function"
 gone include/demo/function_vec_last.h
 grep -q error "$v/vec_.c" && fail "errors in good code"
 cp "$work/vec_.c" "$work/vec_.good"
@@ -117,29 +116,29 @@ bad say 'already exists'
 
 # 3. What is missing from the text stays.
 head -n 1 "$work/vec_.good" > "$work/vec_.c"; put vec_
-[ -f "$p/src/managed/function_vec_pop.c" ] || fail "deleted by leaving out"
+[ -f "$p/src/demo/function_vec_pop.c" ] || fail "deleted by leaving out"
 cp "$work/vec_.good" "$work/vec_.c"; put vec_
 
 # 4. The name in the code counts. Callers are not changed, other than includes.
 sed -i 's/vec_last(struct vec/vec_end(struct vec/; s/int vec_pop(/int vec_take(/' "$work/vec_.c"; put vec_
-gone src/managed/function_vec_last.h src/managed/function_vec_pop.c include/demo/function_vec_pop.h
-grep -q 'int vec_end' "$p/src/managed/function_vec_end.h" || fail "rename of static"
+gone src/demo/function_vec_last.h src/demo/function_vec_pop.c include/demo/function_vec_pop.h
+grep -q 'int vec_end' "$p/src/demo/function_vec_end.h" || fail "rename of static"
 grep -q '^int vec_take(struct vec \*v);' "$p/include/demo/function_vec_take.h" || fail "rename header"
-head -n 2 "$p/src/managed/function_vec_take.c" | grep -q function_vec_take.h || fail "own header"
-grep -q 'return vec_last(v)' "$p/src/managed/function_vec_take.c" || fail "caller changed"
+head -n 2 "$p/src/demo/function_vec_take.c" | grep -q function_vec_take.h || fail "own header"
+grep -q 'return vec_last(v)' "$p/src/demo/function_vec_take.c" || fail "caller changed"
 grep -qx '// ccoup error nothing declares vec_last' "$v/vec_.c" || fail "caller not reported"
 sed -i 's/return vec_last/return vec_end/' "$work/vec_.c"; put vec_    # still the old markers
-grep -q 'function_vec_end.h' "$p/src/managed/function_vec_take.c" || fail "save after rename"
+grep -q 'function_vec_end.h' "$p/src/demo/function_vec_take.c" || fail "save after rename"
 grep -q 'ccoup error' "$v/vec_.c" && fail "error stays"
 
 # 5. Static or not decides about the place, and the includes of others follow.
 sed -i 's/^static int vec_end/int vec_end/' "$work/vec_.c"; put vec_
-gone src/managed/function_vec_end.h
-[ -f "$p/src/managed/function_vec_end.c" ] && [ -f "$p/include/demo/function_vec_end.h" ] || fail "now not static"
-grep -q '"demo/function_vec_end.h"' "$p/src/managed/function_vec_take.c" || fail "include of moved"
+gone src/demo/function_vec_end.h
+[ -f "$p/src/demo/function_vec_end.c" ] && [ -f "$p/include/demo/function_vec_end.h" ] || fail "now not static"
+grep -q '"demo/function_vec_end.h"' "$p/src/demo/function_vec_take.c" || fail "include of moved"
 sed -i 's/^int vec_end/static int vec_end/' "$work/vec_.c"; put vec_
-gone src/managed/function_vec_end.c include/demo/function_vec_end.h
-grep -q '"function_vec_end.h"' "$p/src/managed/function_vec_take.c" || fail "include of moved back"
+gone src/demo/function_vec_end.c include/demo/function_vec_end.h
+grep -q '"function_vec_end.h"' "$p/src/demo/function_vec_take.c" || fail "include of moved back"
 
 # 6. Unmanaged code replaces its lines, and the other blocks still fit.
 printf 'int um_a;\nint between;\n\nint um_b(void)\n{\n    return 1;\n}\nint um_c;\n' > "$p/src/unmanaged/um.c"
@@ -164,11 +163,11 @@ rm "$p/src/unmanaged/two.c"
 
 # 7. Code with errors is saved, with its old includes, and shows the errors.
 sed -i 's/^    vec_pushes += 1;/    vec_pushes += ;/' "$work/vec_.c"; put vec_
-grep -q 'vec_pushes += ;' "$p/src/managed/function_vec_push.c" || fail "broken code not saved"
-grep -q 'global_vec_pushes.h' "$p/src/managed/function_vec_push.c" || fail "include lost"
-grep -A1 -x '// ccoup function vec_push' "$v/vec_.c" | grep -q '// ccoup error line 7: ' || { grep error "$v/vec_.c"; fail "error not shown"; }
+grep -q 'vec_pushes += ;' "$p/src/demo/function_vec_push.c" || fail "broken code not saved"
+grep -q 'global_vec_pushes.h' "$p/src/demo/function_vec_push.c" || fail "include lost"
+grep -A1 -x '// ccoup demo function vec_push' "$v/vec_.c" | grep -q '// ccoup error line 7: ' || { grep error "$v/vec_.c"; fail "error not shown"; }
 get vec_ again; put vec_ again
-grep -q 'ccoup error' "$p/src/managed/function_vec_push.c" && fail "error line saved"
+grep -q 'ccoup error' "$p/src/demo/function_vec_push.c" && fail "error line saved"
 sed -i 's/vec_pushes += ;/vec_pushes += 1;/' "$work/vec_.c"
 bad_id=$(id vec_)
 put vec_ || fail "a save that changed nothing made another view old"
@@ -192,20 +191,20 @@ cmp "$f/yours.c" "$work/vec_.two" || fail yours.c
 cat "$f/base.c" > "$work/base"; cat "$f/current.c" > "$work/current"
 git merge-file -p "$work/vec_.two" "$work/base" "$work/current" > "$work/vec_.two2" || fail "merge"
 put vec_ two2
-grep -q 'vec_pushes += 2' "$p/src/managed/function_vec_push.c" || fail "merge lost theirs"
-grep -q 'vec_pushes = 5' "$p/src/managed/global_vec_pushes.c" || fail "merge lost ours"
+grep -q 'vec_pushes += 2' "$p/src/demo/function_vec_push.c" || fail "merge lost theirs"
+grep -q 'vec_pushes = 5' "$p/src/demo/global_vec_pushes.c" || fail "merge lost ours"
 put vec_ two2 || fail "merged view saved again"
 printf '<<<<<<< a\n=======\n>>>>>>> b\n' >> "$work/vec_.two2"
 bad vec_ 'left over from a merge' two2
 
 # Include lines are no reason to refuse.
-get vec_; sed -i '2i #include <stdlib.h>' "$p/src/managed/function_vec_push.c"
+get vec_; sed -i '2i #include <stdlib.h>' "$p/src/demo/function_vec_push.c"
 sed -i 's/vec_pushes += 2;/vec_pushes += 3;/' "$work/vec_.c"; put vec_
-grep -q stdlib "$p/src/managed/function_vec_push.c" && fail "include not worked out again"
+grep -q stdlib "$p/src/demo/function_vec_push.c" && fail "include not worked out again"
 printf 'void lib_f(void);\n' > "$p/include/lib.h"
-sed -i '2i #include <lib.h>' "$p/src/managed/function_vec_push.c"
+sed -i '2i #include <lib.h>' "$p/src/demo/function_vec_push.c"
 sed -i 's/vec_pushes += 3;/vec_pushes += 1; lib_f();/' "$work/vec_.c"; put vec_
-grep -q '<lib.h>' "$p/src/managed/function_vec_push.c" || fail "foreign include lost"
+grep -q '<lib.h>' "$p/src/demo/function_vec_push.c" || fail "foreign include lost"
 
 # What makes no sense is refused as a whole.
 try() { # try <reason> <sed script>
@@ -215,7 +214,7 @@ try 'more than one definition' 's/^int vec_pushes.*/&\nint vec_more(void) { retu
 try 'no definition' 's/^int vec_pushes.*/extern int vec_pushes;/'
 try 'cannot be static' 's/^int vec_pushes/static &/'
 try 'no managed file for a union' 's/^enum vec_e .*/union vec_e { int a; };/'
-try 'means nothing' 's/^.. ccoup enum vec_e/\/\/ ccoup enmu vec_e/'
+try 'means nothing' 's/^.. ccoup demo enum vec_e/\/\/ ccoup demo enmu vec_e/'
 try 'code under no' '2i int stray;'
 try 'already exists' 's/vec_take(/vec_push(/'
 get vec_; sed -i 1d "$work/vec_.c"; bad vec_ 'first line is not that of a view'
@@ -226,22 +225,22 @@ put vec_ || fail "code without a name that can be found"
 get vec_; sed -i 's/\b1(struct/vec_take(struct/' "$work/vec_.c"; put vec_
 
 # Odd ways to write.
-get vec_; before=$(cat "$p/src/managed/global_vec_pushes.c")
+get vec_; before=$(cat "$p/src/demo/global_vec_pushes.c")
 : > "$v/vec_.c" || fail "emptying"
-[ "$before" = "$(cat "$p/src/managed/global_vec_pushes.c")" ] || fail "emptying changed a file"
+[ "$before" = "$(cat "$p/src/demo/global_vec_pushes.c")" ] || fail "emptying changed a file"
 sed -i 's/^int vec_pushes.*/int vec_pushes = 10;/' "$work/vec_.c"
 dd if="$work/vec_.c" of="$v/vec_.c" bs=7 2>/dev/null || fail "small writes"
 sed -i 's/^int vec_pushes.*/int vec_pushes = 11;/' "$work/vec_.c"
 dd if="$work/vec_.c" of="$v/vec_.c" bs=100 conv=fsync 2>/dev/null || fail "fsync"
-grep -q '= 11;' "$p/src/managed/global_vec_pushes.c" || fail "fsync not saved"
+grep -q '= 11;' "$p/src/demo/global_vec_pushes.c" || fail "fsync not saved"
 python3 - "$v/vec_.c" <<'END' || fail "read and write through one file"
 import sys
 with open(sys.argv[1], 'r+') as f:
     s = f.read().replace('vec_pushes = 11;', 'vec_pushes = 2;')
     f.seek(0); f.write(s); f.truncate()
 END
-grep -q '= 2;' "$p/src/managed/global_vec_pushes.c" || fail "r+ not saved"
-printf '\n// ccoup global vec_app\nint vec_app;\n' >> "$v/vec_.c" || fail append
+grep -q '= 2;' "$p/src/demo/global_vec_pushes.c" || fail "r+ not saved"
+printf '\n// ccoup demo global vec_app\nint vec_app;\n' >> "$v/vec_.c" || fail append
 [ -f "$p/include/demo/global_vec_app.h" ] || fail "append not saved"
 
 chmod u+w "$v/vec_.c" && touch "$v/vec_.c" || fail "chmod or touch of a view"
@@ -251,24 +250,10 @@ get vec_; i=0
 while [ $i -lt 500 ]; do head -c 1 "$v/nothing.c" >/dev/null; i=$((i + 1)); done
 sed -i 's/vec_app;/vec_app = 1;/' "$work/vec_.c"; bad vec_ 'too long ago'
 
-# -D options count, and a project without headers gets its directory.
+# -D options count, and nothing is left behind.
 get vec_; block vec_ 'function vec_d' 'int vec_d(void) { return FROM_MAKEFILE; }'; put vec_
 grep -q 'ccoup error' "$v/vec_.c" && { grep error "$v/vec_.c"; fail "-D not used"; }
 [ -z "$(find "$p" -name '*.ccoup-new')" ] || fail "temporary files left"
-
-
-# New headers need a place: the directory there is, or one named after the project.
-mkdir -p "$work/fresh/src/managed"
-"$here/ccoup" "$work/fresh" "$work/mnt2"
-get2() { cat "$work/mnt2/query/prefix/f.c" > "$work/f.c"; }
-get2; block f 'function f' 'int f(void) { return 0; }'
-cat "$work/f.c" > "$work/mnt2/query/prefix/f.c" || fail "first declaration"
-[ -f "$work/fresh/include/fresh/function_f.h" ] || fail "first header"
-mkdir "$work/fresh/include/lib1" "$work/fresh/include/lib2"
-mv "$work/fresh/include/fresh" "$work/fresh/include/lib3"
-get2; block f 'function f2' 'int f2(void) { return 0; }'
-( cat "$work/f.c" > "$work/mnt2/query/prefix/f.c" ) 2>/dev/null && fail "guessed a directory"
-fusermount3 -u "$work/mnt2"
 
 # Many at once.
 pids=
@@ -281,7 +266,7 @@ for i in 1 2 3 4 5 6; do
             sed -i "s/return .*;/return $n;/" "$work/par$i.c"; put "par$i"
             cat "$v/par.c" "$x"/*/reason >/dev/null || exit 1
         done
-        grep -q 'return 10;' "$p/src/managed/function_par${i}_f.c"
+        grep -q 'return 10;' "$p/src/demo/function_par${i}_f.c"
     ) & pids="$pids $!"
 done
 for j in $pids; do wait "$j" || fail "saves at once"; done

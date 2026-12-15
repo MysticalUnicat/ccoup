@@ -13,23 +13,23 @@ Piece 1: a FUSE view of a naked Ccoup project.
     ./ccoup includes <project-dir> <file> [-D...]  # work out a file's #include lines
 
     ./ccoup promote <project-dir> [-D...]                # list what could be managed
-    ./ccoup promote <project-dir> <type> <name> [-D...]  # make it managed
+    ./ccoup promote <project-dir> <type> <name> [<module>] [-D...]  # make it managed
 
 `new` makes a project with a `main` that does nothing, a `Makefile` and the
-directories below. The name of the project is that of its directory, which must be
-new or empty. The mountpoint is made too if it does not exist.
+directories below. Its first module is called like the directory of the project, which
+must be new or empty. The mountpoint is made too if it does not exist.
 
 `decls` parses the file, given relative to the project, with MIR's C front end
 (in `src/unmanaged/mir`) and prints one line per declaration in it:
 
-    $ ./ccoup decls example/demo src/managed/function_vec_push.c
+    $ ./ccoup decls example/demo src/demo/function_vec_push.c
     function vec_push 5-11 definition
 
 `deps` also checks types, and lists every name the file uses that is declared
 elsewhere, with the file that declares it:
 
-    $ ./ccoup deps example/demo src/managed/function_vec_push.c
-    function vec_grow src/managed/function_vec_grow.h
+    $ ./ccoup deps example/demo src/demo/function_vec_push.c
+    function vec_grow src/demo/function_vec_grow.h
     global vec_pushes include/demo/global_vec_pushes.h
     struct vec include/demo/struct_vec.h
 
@@ -40,18 +40,18 @@ the header to include: `ENOMEM` is in `<asm-generic/errno-base.h>`.
 `includes` works out the `#include` lines a file needs from the names in it, so
 the file does not have to have any:
 
-    $ ./ccoup includes example/demo src/managed/function_vec_grow.h
+    $ ./ccoup includes example/demo src/demo/function_vec_grow.h
     #include <stdlib.h>
     #include "demo/struct_vec.h"
 
 A name that the file does not declare itself is looked for in this order:
 
-1. managed declarations, by file name: a call of `foo` means `function_foo.h`, or
-   else `global_foo.h`; `foo` alone is the other way around; a type is
-   `typedef_foo.h`, `struct_foo.h` and so on; constants are looked for in all
+1. managed declarations, those of the file's own module first, by file name: a call of
+   `foo` means `function_foo.h`, or else `global_foo.h`; `foo` alone is the other way
+   around; a type is `typedef_foo.h`, `struct_foo.h` and so on; constants are looked for in all
    managed enums
 2. system names: C11, POSIX and common Linux ones, about 1600, are built in (see
-   `src/managed/global_ccoup_system_headers.c`)
+   `src/ccoup/global_ccoup_system_headers.c`)
 3. headers in `src/unmanaged/`
 
 Other headers, such as a library's `<fuse3/fuse.h>`, must be included by hand and
@@ -61,12 +61,26 @@ All of these take `-D<name>[=<value>]` options for macros the project is compile
 
 ## Project layout
 
-    include/<project_name>/*.h   one header per declaration
-    src/managed/*                one declaration per file:
-                                 non-static function or global = .c,
-                                 static function = .h
-    src/unmanaged/*              anything
-    Makefile                     compiles src/managed/*.c and src/unmanaged/*.c
+    include/<module>/*.h   one header per declaration
+    src/<module>/*         one declaration per file:
+                           non-static function or global = .c,
+                           static function = .h
+    src/unmanaged/*        anything
+    Makefile               compiles all of it
+
+A project has one or more modules: the directories in `src/`, other than `unmanaged`.
+They are there for humans, to divide the soup into libraries and programs:
+
+    src/lib_1  src/lib_2  src/tool  src/unmanaged
+
+To add one, make the directory `src/<module>`. Any module can use the others; only
+static functions are private to theirs, so two modules can have different ones with the
+same name. Other names should be in one module only, apart from `main`: if not, each
+module sees its own, and the others see the first in alphabetical order.
+
+The `Makefile` that `new` writes makes a program out of every module with a `main`. All
+modules without one, and `src/unmanaged/*.c`, are compiled into each program. Code is
+compiled with `-Iinclude -Isrc`.
 
 Declaration file names are `<namespace>_<name>.<ext>`, namespace one of
 `struct`, `enum`, `typedef`, `global`, `function`. Files start with
@@ -80,12 +94,13 @@ Everything in the project is passed through read/write. Added on top:
     /query/with_dep/<name>.c     declarations with that name, and what they use
     /query/depends_on/<name>.c   declarations with that name, and what uses them
     /query/related_to/<name>.c   all of those
-    /src/managed.c               all managed declarations
+    /src/<module>.c              all declarations in a module
+    /src.c                       all managed declarations
     /query/failed/<id>/          what could not be saved, and why
 
 These are views: declarations from many files, each preceded by
-`// ccoup <type> <name>`, for example `// ccoup function vec_push`. Saving one
-changes the declarations, see below. A view exists for every name, so the ones in
+`// ccoup <module> <type> <name>`, for example `// ccoup demo function vec_push`.
+Saving one changes the declarations, see below. A view exists for every name, so the ones in
 `/query` are not listed. They are made anew whenever they are opened.
 
 A prefix matches in every namespace, ignoring case: `prefix/vec_.c` has `vec_push` but
@@ -107,7 +122,7 @@ Managed files are trusted to hold what their name says; unmanaged ones are
 parsed with MIR. One that cannot be fully parsed but contains the prefix or name
 somewhere is mentioned as `// ccoup unparsed <file>`, since declarations may be missing.
 
-Functions and globals appear once, as their definition in `src/managed/`; their
+Functions and globals appear once, as their definition in `src/<module>/`; their
 forward declarations in `include/` are never shown. `#include` lines, `#pragma once`
 and empty `// ccoup` lines are left out of the query output; the files themselves
 keep them.
@@ -117,15 +132,16 @@ See `example/demo` for a small sample project.
 ## Promoting unmanaged code
 
 `ccoup promote <project-dir>` lists the declarations in `src/unmanaged/` that can be
-moved to managed files as they are. With a type and a name, it moves one:
+moved to managed files as they are. With a type and a name, it moves one, to the module
+given after that. The module can be left out if there is only one.
 
     $ ./ccoup promote example/demo
     function say_hello src/unmanaged/hello.c:3
     1 of 1 unmanaged declarations can be promoted
     $ ./ccoup promote example/demo function say_hello
     changed include/demo/function_say_hello.h
-    new src/managed/function_say_hello.c
-    changed src/managed/function_main.c
+    new src/demo/function_say_hello.c
+    changed src/demo/function_main.c
     changed src/unmanaged/hello.c
 
 - The declaration is taken out of its file, together with the comment right above
@@ -133,7 +149,7 @@ moved to managed files as they are. With a type and a name, it moves one:
 - Its prototypes in unmanaged files go too, and their comments move to the new
   header. If there is a header for it in `include/` already, that one is used.
 - Unmanaged code that uses it gets an `#include` of the new header, so it has to be
-  compiled with `-Iinclude -Isrc/managed`, like managed code.
+  compiled with `-Iinclude -Isrc`, like managed code.
 - `#include` lines of managed files are worked out again.
 
 Some things cannot be moved, or not yet. Asking for one by name tells why:
@@ -153,19 +169,22 @@ trying, so now and then something on it is refused.
 Open a view in an editor, change it and save it. Only declarations that were
 changed are written, and their `#include` lines are worked out again.
 
-- The code decides, not the marker. If `// ccoup function foo` is followed by a
+- The code decides, not the marker. If `// ccoup demo function foo` is followed by a
   function `bar`, the files are renamed. Code that uses `foo` is not changed, other
   than its `#include` lines.
+- Changing the module in a marker moves the declaration to that module.
 - The header of a non-static function or global follows its definition. Making it
   static, or no longer static, moves the code and removes or adds the header.
 - To add a declaration, write it below a marker of its own, anywhere in the view:
 
-      // ccoup function vec_pop
+      // ccoup demo function vec_pop
       int vec_pop(struct vec *v)
       {
           return v->data[--v->len];
       }
 
+  The module can be left out of the marker where it is clear: in `/src/<module>.c`, or
+  if there is only one module.
 - Removing a declaration from the view does nothing. Delete its files to delete it.
 - Unmanaged code replaces the lines it was read from.
 - Code with errors is saved too, and keeps the `#include` lines it had. The errors
@@ -211,7 +230,7 @@ was refused, which Kakoune does not always notice by itself, and adds
 
 ## Ccoup is a Ccoup project
 
-Its own code is in `include/ccoup` and `src/managed`, with MIR as unmanaged code,
+Its own code is in the module `ccoup`, with MIR as unmanaged code,
 so it can be viewed through itself:
 
     mkdir -p /tmp/soup && ./ccoup . /tmp/soup
@@ -219,5 +238,5 @@ so it can be viewed through itself:
 
 All of its names start with `ccoup_` (`CCOUP_` for constants), except for `main`.
 
-Unlike in the demo, the `Makefile` does not compile every unmanaged `.c`: most of
-MIR's are fragments that `mir.c` and `c2mir.c` include.
+Unlike that of a new project, the `Makefile` does not compile every unmanaged `.c`:
+most of MIR's are fragments that `mir.c` and `c2mir.c` include.

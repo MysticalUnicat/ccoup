@@ -12,7 +12,7 @@ fail() { echo "FAIL: $*"; exit 1; }
 
 ls "$m" | grep -qx query || fail "query not listed at root"
 ls "$m/query" | grep -qx prefix || fail "prefix not listed"
-cmp "$m/src/managed/function_vec_push.c" "$work/proj/src/managed/function_vec_push.c" || fail passthrough
+cmp "$m/src/demo/function_vec_push.c" "$work/proj/src/demo/function_vec_push.c" || fail passthrough
 
 q=$m/query/prefix/vec_.c
 grep -Eq '^// ccoup view [0-9a-f]{8}: prefix vec_ \(3 declarations\)' "$q" || { cat "$q"; fail "vec_ count"; }
@@ -28,10 +28,10 @@ grep -q '(9 declarations)' "$m/query/prefix/.c" 2>/dev/null && fail "'.c' should
 [ "$(head -n 1 "$q")" != "$(head -n 1 "$q")" ] || fail "two views have the same id"
 
 # Views: one marker per declaration, no include plumbing.
-grep -qx '// ccoup function vec_push' "$q" || fail "function marker"
-grep -qx '// ccoup global vec_pushes' "$q" || fail "global marker"
-[ "$(grep -c '^// ccoup function vec_push$' "$q")" -eq 1 ] || fail "function shown twice"
-[ "$(grep -c '^// ccoup global vec_pushes$' "$q")" -eq 1 ] || fail "global shown twice"
+grep -qx '// ccoup demo function vec_push' "$q" || fail "function marker"
+grep -qx '// ccoup demo global vec_pushes' "$q" || fail "global marker"
+[ "$(grep -c '^// ccoup demo function vec_push$' "$q")" -eq 1 ] || fail "function shown twice"
+[ "$(grep -c '^// ccoup demo global vec_pushes$' "$q")" -eq 1 ] || fail "global shown twice"
 grep -q '^extern\|^void vec_push(.*;' "$q" && fail "forward declaration in view"
 
 # Unmanaged definitions are found by parsing.
@@ -120,13 +120,13 @@ grep -q 'unparsed cached.c' "$m/query/prefix/cache_late.c" && fail "late header 
 rm "$um/cached.c" "$um/h.h" "$um/late.h"
 rm "$um/bad.c" "$um/a.h" "$um/end.h" "$um/sub/zed.c"
 rmdir "$um/sub"
-grep -qx '// ccoup struct vec' "$m/query/prefix/vec.c" || fail "struct marker"
+grep -qx '// ccoup demo struct vec' "$m/query/prefix/vec.c" || fail "struct marker"
 grep -q '#include\|#pragma once\|ccoup from:' "$m/query/prefix/vec.c" && fail "plumbing in view"
 grep -qx '// ccoup' "$m/query/prefix/vec.c" && fail "empty ccoup line in view"
-grep -q '#include' "$m/src/managed/function_vec_push.c" || fail "include missing from real file"
+grep -q '#include' "$m/src/demo/function_vec_push.c" || fail "include missing from real file"
 
 # Only real plumbing is hidden, not lookalikes in comments, strings or code.
-cat > "$work/proj/src/managed/function_tricky.c" <<'END'
+cat > "$work/proj/src/demo/function_tricky.c" <<'END'
 //ccoup
 
   #  include <stdio.h>
@@ -141,7 +141,7 @@ const char *tricky(void) { return "/*"; }
 int last;
 END
 printf '// ccoup query: prefix tricky (1 declarations)\n
-// ccoup function tricky
+// ccoup demo function tricky
 /* Usage:
 #include "kept_in_comment.h"
 */
@@ -151,15 +151,15 @@ const char *tricky(void) { return "/*"; }
 int last;
 ' > "$work/want"
 sed '1s/view [0-9a-f]*:/query:/' "$m/query/prefix/tricky.c" | cmp "$work/want" - || fail "tricky view"
-: > "$work/proj/src/managed/function_tricky.c"
-grep -qx '// ccoup function tricky' "$m/query/prefix/tricky.c" || fail "empty declaration file"
-rm "$work/proj/src/managed/function_tricky.c"
+: > "$work/proj/src/demo/function_tricky.c"
+grep -qx '// ccoup demo function tricky' "$m/query/prefix/tricky.c" || fail "empty declaration file"
+rm "$work/proj/src/demo/function_tricky.c"
 
 # Edits through the mount reach the project and show up in queries.
-printf '// ccoup\nint vec_extra;\n' > "$m/src/managed/global_vec_extra.c"
-[ -f "$work/proj/src/managed/global_vec_extra.c" ] || fail "create passthrough"
+printf '// ccoup\nint vec_extra;\n' > "$m/src/demo/global_vec_extra.c"
+[ -f "$work/proj/src/demo/global_vec_extra.c" ] || fail "create passthrough"
 grep -q 'int vec_extra' "$q" || fail "query not live"
-rm "$m/src/managed/global_vec_extra.c"
+rm "$m/src/demo/global_vec_extra.c"
 
 make -s -C "$m" >/dev/null
 "$m/demo" | grep -q 'len=10 pushes=10' || fail "demo output"

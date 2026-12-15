@@ -1,5 +1,5 @@
 #!/bin/sh
-# Checks with_dep, depends_on, related_to and /src/managed.c.
+# Checks with_dep, depends_on, related_to and /src/demo.c.
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
@@ -9,7 +9,7 @@ p=$work/demo
 m=$work/mnt
 fail() { echo "FAIL: $*"; exit 1; }
 
-i=$p/include/demo s=$p/src/managed u=$p/src/unmanaged
+i=$p/include/demo s=$p/src/demo u=$p/src/unmanaged
 echo 'enum mode { MODE_A, MODE_B };' > "$i/enum_mode.h"
 echo 'typedef enum mode mode_t2;' > "$i/typedef_mode_t2.h"
 echo 'struct pair { mode_t2 a; };' > "$i/struct_pair.h"
@@ -48,53 +48,57 @@ trap 'fusermount3 -u "$m" 2>/dev/null || umount "$m"; rm -rf "$work"' EXIT
 check() { # check <path of view> <markers>
     sed -n '2,$ s/^\/\/ ccoup //p' "$m/$1.c" > "$work/got"
     printf '%s\n' "$2" | diff -u - "$work/got" || fail "$1"
-    name=$(echo "${1#*/}" | tr / ' ')
+    case $1 in
+    src) name=src ;;
+    src/*) name="module ${1#*/}" ;;
+    *) name=$(echo "${1#*/}" | tr / ' ') ;;
+    esac
     head -n 1 "$m/$1.c" | grep -q "^// ccoup view [0-9a-f]*: $name (" || fail "first line of $1"
 }
 [ "$(ls "$m/query" | sort | tr '\n' ' ')" = 'depends_on failed prefix related_to with_dep ' ] || fail "ls query"
 
-check query/with_dep/vec_push 'struct vec
-function vec_grow
-global vec_pushes
-function vec_push'
-check query/depends_on/vec_push 'function main
-function vec_push'
-check query/related_to/vec_push 'struct vec
-function vec_grow
-global vec_pushes
-function main
-function vec_push'
+check query/with_dep/vec_push 'demo struct vec
+demo function vec_grow
+demo global vec_pushes
+demo function vec_push'
+check query/depends_on/vec_push 'demo function main
+demo function vec_push'
+check query/related_to/vec_push 'demo struct vec
+demo function vec_grow
+demo global vec_pushes
+demo function main
+demo function vec_push'
 
 # A name in two namespaces, and unmanaged code on either side. Comments, members
 # and code in broken files.
-check query/with_dep/pair 'struct pair
-enum mode
-typedef mode_t2
-function pair
+check query/with_dep/pair 'demo struct pair
+demo enum mode
+demo typedef mode_t2
+demo function pair
 unparsed lib/bad.c
 unmanaged function lib/lib.c:5-lib/lib.c:8
 unmanaged enum lib/lib.h:2-lib/lib.h:2'
-check query/depends_on/pair 'struct pair
-function broken
-function pair
+check query/depends_on/pair 'demo struct pair
+demo function broken
+demo function pair
 unparsed lib/bad.c
 unmanaged function lib/lib.c:9-lib/lib.c:9'
-check query/depends_on/lib_sum 'function pair
+check query/depends_on/lib_sum 'demo function pair
 unmanaged function lib/lib.c:5-lib/lib.c:8'
 check query/with_dep/lib_sum 'unmanaged function lib/lib.c:4-lib/lib.c:4
 unmanaged function lib/lib.c:5-lib/lib.c:8'
-check query/with_dep/lib_pair 'struct pair
-function pair
+check query/with_dep/lib_pair 'demo struct pair
+demo function pair
 unmanaged function lib/lib.c:9-lib/lib.c:9
 unmanaged enum lib/lib.h:2-lib/lib.h:2'
 # Enums are used through their constants, which stand for them.
-check query/depends_on/mode 'enum mode
-typedef mode_t2
-function pair'
-check query/depends_on/MODE_A 'enum mode
-typedef mode_t2
-function pair'
-check query/depends_on/lib_state 'function pair
+check query/depends_on/mode 'demo enum mode
+demo typedef mode_t2
+demo function pair'
+check query/depends_on/MODE_A 'demo enum mode
+demo typedef mode_t2
+demo function pair'
+check query/depends_on/lib_state 'demo function pair
 unmanaged function lib/lib.c:9-lib/lib.c:9
 unmanaged enum lib/lib.h:2-lib/lib.h:2'
 for q in VEC_PUSH vec_pus; do
@@ -105,33 +109,33 @@ done
 
 # Uses follow changes right away.
 echo 'static int no_pair(void) { return pair(0); }' > "$s/function_no_pair.h"
-grep -q '^// ccoup function no_pair' "$m/query/depends_on/pair.c" || fail "new use"
+grep -q '^// ccoup demo function no_pair' "$m/query/depends_on/pair.c" || fail "new use"
 echo 'typedef int late_t;' > "$i/typedef_late_t.h"
 echo 'late_t late(void) { late_t *x = 0; return *x; }' > "$s/function_late.c"
-check query/depends_on/late_t 'typedef late_t
-function late'
+check query/depends_on/late_t 'demo typedef late_t
+demo function late'
 rm "$s/function_late.c" "$i/typedef_late_t.h" "$s/function_no_pair.h" "$s/function_broken.h"
 
 # Everything managed.
-check src/managed 'struct pair
-struct vec
-enum mode
-typedef mode_t2
-function vec_grow
-global vec_pushes
-function main
-function pair
-function vec_push'
-[ "$(ls "$m/src" | grep -c '^managed.c$')" -eq 1 ] || fail "managed.c not listed"
-[ -e "$p/src/managed.c" ] && fail "managed.c is in the project"
-rm -f "$m/src/managed.c" 2>/dev/null && fail "managed.c can be deleted"
+check src/demo 'demo struct pair
+demo struct vec
+demo enum mode
+demo typedef mode_t2
+demo function vec_grow
+demo global vec_pushes
+demo function main
+demo function pair
+demo function vec_push'
+[ "$(ls "$m/src" | grep -c '^demo.c$')" -eq 1 ] || fail "demo.c not listed"
+[ -e "$p/src/demo.c" ] && fail "demo.c is in the project"
+rm -f "$m/src/demo.c" 2>/dev/null && fail "demo.c can be deleted"
 
 # All of them can be saved, and merged.
 edit() { # edit <view> <sed script>
     sed "$2" "$m/$1.c" > "$work/x.c"; cat "$work/x.c" > "$m/$1.c" || fail "save $1"
 }
-edit src/managed 's/vec_pushes++/vec_pushes += 1/; s/^int vec_pushes;/int vec_pushes = 0;/'
-grep -q 'vec_pushes += 1' "$s/function_vec_push.c" || fail "managed.c not saved"
+edit src/demo 's/vec_pushes++/vec_pushes += 1/; s/^int vec_pushes;/int vec_pushes = 0;/'
+grep -q 'vec_pushes += 1' "$s/function_vec_push.c" || fail "demo.c not saved"
 edit query/with_dep/vec_push 's/= 4;/= 4; \/* first *\//; s/: 4;/: 8;/'
 grep -q ': 8;' "$s/function_vec_grow.h" || fail "dependency not saved"
 cat "$m/query/depends_on/vec_push.c" > "$work/a.c"

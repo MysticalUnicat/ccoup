@@ -1,0 +1,46 @@
+// ccoup
+#pragma once
+#include <errno.h>
+#include <fcntl.h>
+#include <fuse3/fuse.h>
+#include <limits.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include "ccoup/enum_ccoup_vkind.h"
+#include "ccoup/global_ccoup_root_fd.h"
+#include "ccoup/struct_ccoup_view_handle.h"
+#include "function_ccoup_is_virtual.h"
+#include "function_ccoup_open_real.h"
+#include "function_ccoup_open_view.h"
+#include "function_ccoup_read_failed.h"
+#include "function_ccoup_rel.h"
+#include "function_ccoup_virtual_kind.h"
+static int ccoup_fuse_open(const char *path, struct fuse_file_info *fi)
+{
+    char name[NAME_MAX + 1];
+    enum ccoup_vkind kind = ccoup_virtual_kind(path, name, sizeof name);
+    if (kind == CCOUP_V_NONE && !ccoup_is_virtual(path))
+        return ccoup_open_real(
+            openat(ccoup_root_fd, ccoup_rel(path), fi->flags & ~O_CREAT), fi);
+    if (kind != CCOUP_V_VIEW && kind != CCOUP_V_FAILED_FILE)
+        return kind == CCOUP_V_NONE ? -ENOENT : -EISDIR;
+    int is_writable = (fi->flags & O_ACCMODE) != O_RDONLY;
+    if (is_writable && kind == CCOUP_V_FAILED_FILE)
+        return -EROFS;
+    struct ccoup_view_handle *h = calloc(1, sizeof *h);
+    if (!h)
+        return -ENOMEM;
+    h->fd = -1;
+    h->is_writable = is_writable;
+    int rc = kind == CCOUP_V_FAILED_FILE            ? ccoup_read_failed(name, &h->b, 1)
+             : is_writable && (fi->flags & O_TRUNC) ? 0
+                                                    : ccoup_open_view(name, &h->b);
+    if (rc) {
+        free(h->b.data);
+        free(h);
+        return rc;
+    }
+    fi->fh = (uint64_t)(uintptr_t)h;
+    fi->direct_io = 1;
+    return 0;
+}

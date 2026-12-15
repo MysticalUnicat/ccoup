@@ -9,7 +9,7 @@
 struct ccoup_view {
     struct ccoup_view *next;
     char id[9];
-    char *query; /* "<query type> <name>" or "managed" */
+    char *query; /* "<query type> <name>", "module <name>" or "src" */
     struct ccoup_buf text; /* as last read or saved */
     struct ccoup_view_block *blocks;
     size_t n_blocks, cap_blocks;

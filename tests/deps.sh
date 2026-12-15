@@ -12,12 +12,12 @@ check() { # check <project> <file> <expected output> [-D...]
     printf '%s\n' "$want" | diff -u - "$work/got" || fail "$file"
 }
 
-check "$here/example/demo" src/managed/function_vec_push.c "function vec_grow src/managed/function_vec_grow.h
+check "$here/example/demo" src/demo/function_vec_push.c "function vec_grow src/demo/function_vec_grow.h
 global vec_pushes include/demo/global_vec_pushes.h
 struct vec include/demo/struct_vec.h"
 
 p=$work/proj
-mkdir -p "$p/include/p" "$p/src/managed"
+mkdir -p "$p/include/p" "$p/src/demo"
 cat > "$p/include/p/all.h" <<'END'
 #pragma once
 struct thing { int size; struct inner *in; };

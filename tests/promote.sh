@@ -35,7 +35,7 @@ sed -i 's,^void say,/* Greets. */\nvoid say,' "$p/include/demo/function_say_hell
 promote function say_hello
 file src/unmanaged/hello.c '/* Unmanaged: anything goes here. */
 #include <stdio.h>'
-file src/managed/function_say_hello.c '// ccoup
+file src/demo/function_say_hello.c '// ccoup
 #include "demo/function_say_hello.h"
 #include <stdio.h>
 void say_hello(void) { puts("hello from unmanaged"); }'
@@ -128,11 +128,11 @@ refuse enumerator LIB_A 'does not define it'
 
 # Prototypes go, their comments move. Unmanaged users get the header.
 promote function half
-[ -f "$p/src/managed/function_half.h" ] || fail "static function"
+[ -f "$p/src/demo/function_half.h" ] || fail "static function"
 grep -q 'static int half' "$u/lib.c" && fail "prototype left"
-sed -n 3p "$u/lib.c" | grep -qx '#include "function_half.h"' || fail "include: $(head "$u/lib.c")"
+sed -n 3p "$u/lib.c" | grep -qx '#include "demo/function_half.h"' || fail "include: $(head "$u/lib.c")"
 promote function twice
-file src/managed/function_twice.h '// ccoup
+file src/demo/function_twice.h '// ccoup
 #pragma once
 #include "function_half.h"
 /* Multiplies.
@@ -158,13 +158,13 @@ file include/demo/function_lib_sum.h '// ccoup
 // Adds up.
 // Really.
 int lib_sum(struct line *l);'
-grep -q '"demo/enum_lib_mode.h"' "$p/src/managed/function_lib_sum.c" || fail "includes of lib_sum"
+grep -q '"demo/enum_lib_mode.h"' "$p/src/demo/function_lib_sum.c" || fail "includes of lib_sum"
 promote function lib_late
 promote typedef lib_count
 
 # A name that is managed already, or that a file with errors may define.
 echo 'static int half(int x) { return x; }' > "$u/more.h"
-refuse function half 'also in src/managed/function_half.h'
+refuse function half 'also in src/demo/function_half.h'
 printf 'int after_part(int) {\n' > "$u/broken.h"
 refuse function after_part 'src/unmanaged/broken.h cannot be parsed by itself, and mentions it'
 rm "$u/more.h" "$u/broken.h"

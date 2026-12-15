@@ -1,0 +1,14 @@
+// ccoup
+#pragma once
+#include <limits.h>
+#include <string.h>
+#include "ccoup/enum_ccoup_vkind.h"
+#include "function_ccoup_virtual_kind.h"
+/* Whether a path in the mount is made up by Ccoup. A file of the project that
+ * has the same path is hidden. */
+static int ccoup_is_virtual(const char *path)
+{
+    char rest[NAME_MAX + 1];
+    return strcmp(path, "/query") == 0 || strncmp(path, "/query/", 7) == 0 ||
+           ccoup_virtual_kind(path, rest, sizeof rest) != CCOUP_V_NONE;
+}

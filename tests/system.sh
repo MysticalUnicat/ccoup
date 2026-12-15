@@ -36,7 +36,7 @@ int main(void)
     }
 }
 END
-$CC -w -I"$here/include" -o "$work/gen" "$work/gen.c" "$here/src/managed/global_ccoup_system_headers.c"
+$CC -w -I"$here/include" -o "$work/gen" "$work/gen.c" "$here/src/ccoup/global_ccoup_system_headers.c"
 cd "$work"
 ./gen
 for f in *.name.c; do

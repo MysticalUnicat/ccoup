@@ -1,5 +1,6 @@
 // ccoup
 #pragma once
+#include <limits.h>
 #include <stddef.h>
 #include "ccoup/struct_ccoup_buf.h"
 #include "ccoup/struct_ccoup_change_list.h"
@@ -8,6 +9,8 @@
 struct ccoup_include_list {
     const char *project;
     const struct ccoup_change_list *plan; /* files about to change, or NULL */
+    char module[NAME_MAX + 1]; /* that the file is in, empty if none */
+    int in_src;                /* whether it is in src/, not in include/ */
     char **v;         /* what to write after #include, with quotes or <> */
     size_t n, cap;
     char **unknown;   /* names nothing declares */
