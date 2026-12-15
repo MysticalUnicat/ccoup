@@ -10,7 +10,7 @@ static void free_view(struct view *v)
         return;
     free_blocks(v);
     free_files(v);
-    free(v->prefix);
+    free(v->query);
     free(v->text.data);
     free(v->failed);
     free(v->reason);

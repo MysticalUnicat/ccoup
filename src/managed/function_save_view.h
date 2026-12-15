@@ -20,17 +20,17 @@
 /* Save the text of a view, or only find out if its files have changed. */
 static int save_view(const struct buf *text, int only_check)
 {
-    char id[9] = "", prefix[NAME_MAX + 1];
+    char id[9] = "", query[NAME_MAX + 1];
     struct buf reason = {0};
     int rc;
     if (only_check && !memchr(text->data, '\n', text->len))
         return 0; /* the first line is still being written */
     pthread_mutex_lock(&query_lock);
     struct view *v = NULL;
-    if (!read_view_id(text, id, prefix)) {
+    if (!read_view_id(text, id, query)) {
         id[0] = '\0';
         buf_printf(&reason, "the first line is not that of a view, "
-                   "\"// ccoup view <id>: prefix <prefix>\"\n");
+                   "\"// ccoup view <id>: <query>\"\n");
         rc = -EINVAL;
     } else if (!(v = find_view(id)) || !v->text.len) {
         buf_printf(&reason, "view %s was read too long ago, or before mounting\n", id);
@@ -43,7 +43,7 @@ static int save_view(const struct buf *text, int only_check)
     if (rc) {
         if (!reason.len)
             buf_printf(&reason, "%s\n", strerror(-rc));
-        refuse_save(id, prefix, text, reason.data ? reason.data : "");
+        refuse_save(id, query, text, reason.data ? reason.data : "");
     } else if (!only_check) {
         struct buf copy = {0};
         rc = buf_add(&copy, text->data, text->len);

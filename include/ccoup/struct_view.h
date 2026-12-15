@@ -9,7 +9,7 @@
 struct view {
     struct view *next;
     char id[9];
-    char *prefix;
+    char *query; /* "<query type> <name>" or "managed" */
     struct buf text; /* as last read or saved */
     struct view_block *blocks;
     size_t n_blocks, cap_blocks;

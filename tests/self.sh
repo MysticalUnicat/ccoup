@@ -38,6 +38,16 @@ grep -q '^// ccoup unmanaged function c2mir/c2mir.c:' "$q/c2mir_compile.c" && fa
 grep -q '^// ccoup unmanaged function mir/c2mir/c2mir.c:' "$q/c2mir_compile.c" || fail "c2mir_compile not found"
 grep -q '^// ccoup unparsed' "$q/render_view.c" && fail "unrelated unparsed file"
 
+# What uses a managed declaration is what includes its header.
+for name in struct_buf function_has_word global_root_fd enum_vkind typedef_parsed_decl_fn; do
+    grep -l "^#include .*[\"/]$name.h\"" "$here"/src/managed/* "$here"/include/ccoup/struct_* \
+        "$here"/include/ccoup/typedef_* | sed 's,.*/,,; s/_/ /; s/\.[ch]$//' > "$used"
+    echo "${name%%_*} ${name#*_}" >> "$used"
+    sort -u "$used" -o "$used"
+    sed -n 's/^.. ccoup \([a-z]* [a-z_]*\)$/\1/p' "$work/query/depends_on/${name#*_}.c" | sort | diff "$used" - ||
+        fail "what uses $name"
+done
+
 # Change a copy through its own view: the result has exactly the includes it should.
 cp -r "$here/include" "$here/src" "$copy/"
 "$here/ccoup" "$copy" "$work2" $flags

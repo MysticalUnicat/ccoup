@@ -32,9 +32,9 @@ static int read_failed(const char *name, struct buf *out, int keep)
             text = v->text.data ? v->text.data : "";
         else if (strcmp(file, "yours.c") == 0)
             text = v->failed;
-        else if (strcmp(file, "current.c") == 0 && *v->prefix) {
+        else if (strcmp(file, "current.c") == 0 && *v->query) {
             new_view_id(new_id);
-            struct view *now = new_view(v->prefix, new_id, &rc);
+            struct view *now = new_view(v->query, new_id, &rc);
             if (now) {
                 rc = buf_str(out, now->text.data);
                 if (keep)

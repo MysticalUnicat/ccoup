@@ -10,10 +10,10 @@
 #include <string.h>
 #include <sys/stat.h>
 #include "ccoup/global_root_fd.h"
-#include "ccoup/struct_unmanaged.h"
+#include "ccoup/struct_graph.h"
 #include "function_scan_unmanaged_file.h"
 /* Scan every .c and .h under dir, in name order. */
-static int scan_unmanaged_dir(struct unmanaged *u, const char *dir)
+static int scan_unmanaged_dir(struct graph *g, const char *dir)
 {
     struct dirent **list;
     int n = scandirat(root_fd, dir, &list, NULL, alphasort), rc = 0;
@@ -27,10 +27,10 @@ static int scan_unmanaged_dir(struct unmanaged *u, const char *dir)
             snprintf(path, sizeof path, "%s/%s", dir, name) < PATH_MAX &&
             fstatat(root_fd, path, &st, AT_SYMLINK_NOFOLLOW) == 0) {
             if (S_ISDIR(st.st_mode))
-                rc = scan_unmanaged_dir(u, path);
+                rc = scan_unmanaged_dir(g, path);
             else if (S_ISREG(st.st_mode) && dot &&
                      (!strcmp(dot, ".c") || !strcmp(dot, ".h")))
-                rc = scan_unmanaged_file(u, path);
+                rc = scan_unmanaged_file(g, path);
         }
         free(list[i]);
     }

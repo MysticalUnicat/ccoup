@@ -24,12 +24,14 @@
  *                                      work out a file's #include lines
  *
  * Every real file and directory of the project is passed through as is.
- * One virtual tree is added on top:
+ * Added on top are views of many declarations, which can be saved:
  *
- *   /query/prefix/<prefix>.c   every managed declaration whose name starts
- *                              with <prefix>, concatenated. Saving it changes
- *                              the declarations.
- *   /query/failed/<id>/        what could not be saved, and why
+ *   /query/prefix/<prefix>.c     those whose name starts with <prefix>
+ *   /query/with_dep/<name>.c     those with that name, and what they use
+ *   /query/depends_on/<name>.c   those with that name, and what uses them
+ *   /query/related_to/<name>.c   all of those
+ *   /src/managed.c               everything managed
+ *   /query/failed/<id>/          what could not be saved, and why
  *
  * A declaration lives in a file named <namespace>_<name>.<ext>, where the
  * namespace is struct, enum, function, global or typedef. Declarations are

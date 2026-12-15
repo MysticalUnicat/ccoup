@@ -3,8 +3,6 @@
 #include <errno.h>
 #include <pthread.h>
 #include <stddef.h>
-#include <stdlib.h>
-#include <string.h>
 #include <time.h>
 #include "ccoup/function_parse_file.h"
 #include "ccoup/global_decl_cache.h"
@@ -16,6 +14,7 @@
 #include "ccoup/typedef_parsed_decl_fn.h"
 #include "function_add_decl.h"
 #include "function_add_dep.h"
+#include "function_cache_entry.h"
 #include "function_clear.h"
 #include "function_is_current.h"
 int cached_decls(const char *project, const char *file, parsed_decl_fn *fn,
@@ -23,18 +22,10 @@ int cached_decls(const char *project, const char *file, parsed_decl_fn *fn,
 {
     int rc;
     pthread_mutex_lock(&decl_cache_lock);
-    struct entry *e = decl_cache;
-    while (e && strcmp(e->file, file) != 0)
-        e = e->next;
+    struct entry *e = cache_entry(&decl_cache, file);
     if (!e) {
-        e = calloc(1, sizeof *e);
-        if (!e || !(e->file = strdup(file))) {
-            free(e);
-            pthread_mutex_unlock(&decl_cache_lock);
-            return -ENOMEM;
-        }
-        e->next = decl_cache;
-        decl_cache = e;
+        pthread_mutex_unlock(&decl_cache_lock);
+        return -ENOMEM;
     }
     if (!is_current(e)) {
         clear(e);

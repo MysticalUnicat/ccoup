@@ -6,11 +6,11 @@
 #include <stdint.h>
 #include <sys/types.h>
 #include "ccoup/global_root_fd.h"
-#include "function_is_under_query.h"
+#include "function_is_virtual.h"
 #include "function_rel.h"
 static int cc_create(const char *path, mode_t mode, struct fuse_file_info *fi)
 {
-    if (is_under_query(path))
+    if (is_virtual(path))
         return -EROFS;
     int fd = openat(root_fd, rel(path), fi->flags | O_CREAT, mode);
     if (fd < 0)

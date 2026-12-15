@@ -3,19 +3,18 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
-#include <stddef.h>
+#include <limits.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
-#include <strings.h>
 #include <unistd.h>
+#include "ccoup/global_namespaces.h"
 #include "ccoup/global_root_fd.h"
-#include "ccoup/struct_decl.h"
-#include "ccoup/struct_decls.h"
+#include "ccoup/struct_graph.h"
+#include "ccoup/struct_node.h"
+#include "function_add_node.h"
 #include "function_is_forward.h"
 #include "function_namespace_of.h"
-static int scan_dir(struct decls *out, const char *dir, int in_src,
-                    const char *prefix)
+static int scan_dir(struct graph *g, const char *dir, int in_src)
 {
     int fd = openat(root_fd, dir, O_RDONLY | O_DIRECTORY);
     if (fd < 0)
@@ -33,23 +32,16 @@ static int scan_dir(struct decls *out, const char *dir, int in_src,
             continue;
         if (is_forward(ns, in_src))
             continue;
-        if (strncasecmp(name, prefix, strlen(prefix)) != 0)
-            continue;
-        if (out->n == out->cap) {
-            size_t cap = out->cap ? out->cap * 2 : 32;
-            struct decl *v = realloc(out->v, cap * sizeof *v);
-            if (!v) {
-                closedir(d);
-                return -ENOMEM;
-            }
-            out->v = v;
-            out->cap = cap;
-        }
-        struct decl *x = &out->v[out->n++];
-        snprintf(x->path, sizeof x->path, "%s/%s", dir, e->d_name);
-        x->ns = ns;
-        x->where = !in_src ? 0 : strcmp(dot, ".h") == 0 ? 1 : 2;
+        char path[PATH_MAX], type[16], symbol[NAME_MAX + 1];
+        snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
+        snprintf(type, sizeof type, "%.*s", (int)strlen(namespaces[ns]) - 1,
+                 namespaces[ns]);
+        snprintf(symbol, sizeof symbol, "%.*s", (int)(dot - name), name);
+        add_node(g, &(struct node){
+            .path = path, .type = type, .name = symbol, .ns = ns,
+            .where = !in_src ? 0 : strcmp(dot, ".h") == 0 ? 1 : 2,
+        });
     }
     closedir(d);
-    return 0;
+    return g->rc;
 }

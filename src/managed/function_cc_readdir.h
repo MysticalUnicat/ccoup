@@ -13,11 +13,12 @@
 #include "ccoup/enum_vkind.h"
 #include "ccoup/global_failed_names.h"
 #include "ccoup/global_query_lock.h"
+#include "ccoup/global_query_types.h"
 #include "ccoup/global_root_fd.h"
 #include "ccoup/global_views.h"
 #include "ccoup/struct_view.h"
 #include "function_find_view.h"
-#include "function_is_under_query.h"
+#include "function_is_virtual.h"
 #include "function_rel.h"
 #include "function_virtual_kind.h"
 static int cc_readdir(const char *path, void *dbuf, fuse_fill_dir_t fill,
@@ -27,15 +28,16 @@ static int cc_readdir(const char *path, void *dbuf, fuse_fill_dir_t fill,
     (void)off; (void)fi; (void)flags;
     char name[NAME_MAX + 1];
     enum vkind kind = virtual_kind(path, name, sizeof name);
-    if (kind == V_PREFIX_FILE || kind == V_FAILED_FILE)
+    if (kind == V_VIEW || kind == V_FAILED_FILE)
         return -ENOTDIR;
-    if (kind == V_NONE && is_under_query(path))
+    if (kind == V_NONE && is_virtual(path))
         return -ENOENT;
     if (kind != V_NONE) {
         fill(dbuf, ".", NULL, 0, 0);
         fill(dbuf, "..", NULL, 0, 0);
-        if (kind == V_QUERY) { /* any prefix works, so those are not listed */
-            fill(dbuf, "prefix", NULL, 0, 0);
+        if (kind == V_QUERY) { /* any name works, so those are not listed */
+            for (const char *const *t = query_types; *t; t++)
+                fill(dbuf, *t, NULL, 0, 0);
             fill(dbuf, "failed", NULL, 0, 0);
         }
         pthread_mutex_lock(&query_lock);
@@ -56,15 +58,16 @@ static int cc_readdir(const char *path, void *dbuf, fuse_fill_dir_t fill,
         close(fd);
         return -errno;
     }
-    int root = strcmp(path, "/") == 0, saw_query = 0;
+    const char *extra = !strcmp(path, "/") ? "query"
+                        : !strcmp(path, "/src") ? "managed.c" : NULL;
     struct dirent *e;
     while ((e = readdir(d))) {
-        if (root && strcmp(e->d_name, "query") == 0)
-            saw_query = 1;
+        if (extra && strcmp(e->d_name, extra) == 0)
+            extra = NULL; /* it is there already */
         fill(dbuf, e->d_name, NULL, 0, 0);
     }
     closedir(d);
-    if (root && !saw_query)
-        fill(dbuf, "query", NULL, 0, 0);
+    if (extra)
+        fill(dbuf, extra, NULL, 0, 0);
     return 0;
 }

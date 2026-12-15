@@ -58,7 +58,7 @@ All of these take `-D<name>[=<value>]` options for macros the project is compile
                                  non-static function or global = .c,
                                  static function = .h
     src/unmanaged/*              anything
-    Makefile                     compiles every .c under src/ into one executable
+    Makefile                     compiles src/managed/*.c and src/unmanaged/*.c
 
 Declaration file names are `<namespace>_<name>.<ext>`, namespace one of
 `struct`, `enum`, `typedef`, `global`, `function`. Files start with
@@ -68,12 +68,27 @@ Declaration file names are `<namespace>_<name>.<ext>`, namespace one of
 
 Everything in the project is passed through read/write. Added on top:
 
-    /query/prefix/<prefix>.c   every declaration in include/*/ and
-                               src/managed/ whose name starts with <prefix>,
-                               concatenated, each preceded by `// ccoup <type> <name>`,
-                               for example `// ccoup function vec_push`. Saving it
-                               changes the declarations
-    /query/failed/<id>/        what could not be saved, and why
+    /query/prefix/<prefix>.c     declarations whose name starts with <prefix>
+    /query/with_dep/<name>.c     declarations with that name, and what they use
+    /query/depends_on/<name>.c   declarations with that name, and what uses them
+    /query/related_to/<name>.c   all of those
+    /src/managed.c               all managed declarations
+    /query/failed/<id>/          what could not be saved, and why
+
+These are views: declarations from many files, each preceded by
+`// ccoup <type> <name>`, for example `// ccoup function vec_push`. Saving one
+changes the declarations, see below. A view exists for every name, so the ones in
+`/query` are not listed. They are made anew whenever they are opened.
+
+A prefix matches in every namespace, ignoring case: `prefix/vec_.c` has `vec_push` but
+not `struct vec`; `prefix/vec.c` has both. The other queries want a whole name, in any
+namespace: `depends_on/buf.c` is about `struct buf`, and about a function `buf` if there
+is one. The name of a constant stands for its enum, and using a constant counts as using
+the enum.
+
+What something uses is only followed one step, and macros are not followed. If a
+managed file has a syntax error, its `#include` lines tell what it uses. The first
+query about a name used in large unmanaged files can take a few seconds.
 
 Definitions found in `src/unmanaged/` follow, as they are in the file, with their
 place (relative to `src/unmanaged/`) instead of a name:
@@ -81,16 +96,13 @@ place (relative to `src/unmanaged/`) instead of a name:
     // ccoup unmanaged function hello.c:3-hello.c:3
 
 Managed files are trusted to hold what their name says; unmanaged ones are
-parsed with MIR. One that cannot be fully parsed but contains the prefix somewhere
-is mentioned as `// ccoup unparsed <file>`, since declarations may be missing.
+parsed with MIR. One that cannot be fully parsed but contains the prefix or name
+somewhere is mentioned as `// ccoup unparsed <file>`, since declarations may be missing.
 
 Functions and globals appear once, as their definition in `src/managed/`; their
 forward declarations in `include/` are never shown. `#include` lines, `#pragma once`
 and empty `// ccoup` lines are left out of the query output; the files themselves
 keep them.
-
-The prefix matches the C name in every namespace (not the file name), ignoring case: `vec_.c` gives `vec_push`
-but not `struct vec`; `vec.c` gives both. The query is regenerated on every open.
 
 See `example/demo` for a small sample project.
 
@@ -148,8 +160,8 @@ Views are forgotten when the project is unmounted.
 ### Editors
 
 Views are saved when the file is closed. Editors that write to the file itself work;
-those that write another one and rename it do not, since `/query/prefix/` has no
-other files. Vim and nano work as they are.
+those that write another one and rename it do not, since there can be no other
+files next to a view. Vim and nano work as they are.
 
 For Kakoune, add `source <ccoup>/tools/ccoup.kak` to your `kakrc`. It shows why a save
 was refused, which Kakoune does not always notice by itself, and adds
@@ -163,5 +175,5 @@ so it can be viewed through itself:
     mkdir -p /tmp/soup && ./ccoup . /tmp/soup
     cat /tmp/soup/query/prefix/buf.c
 
-Unlike in the demo, the `Makefile` does not compile every `.c` under `src/`: most
-of MIR's are fragments that `mir.c` and `c2mir.c` include.
+Unlike in the demo, the `Makefile` does not compile every unmanaged `.c`: most of
+MIR's are fragments that `mir.c` and `c2mir.c` include.

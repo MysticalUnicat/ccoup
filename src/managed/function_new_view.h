@@ -10,10 +10,10 @@
 #include "function_render_view.h"
 /* Make a view without keeping it, or return NULL and set *rc. Its id is only a
  * stand-in until keep_view(). */
-static struct view *new_view(const char *prefix, const char *id, int *rc)
+static struct view *new_view(const char *query, const char *id, int *rc)
 {
     struct view *v = calloc(1, sizeof *v);
-    if (v && !(v->prefix = strdup(prefix))) {
+    if (v && !(v->query = strdup(query))) {
         free(v);
         v = NULL;
     }

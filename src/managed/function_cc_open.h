@@ -9,7 +9,7 @@
 #include "ccoup/enum_vkind.h"
 #include "ccoup/global_root_fd.h"
 #include "ccoup/struct_view_handle.h"
-#include "function_is_under_query.h"
+#include "function_is_virtual.h"
 #include "function_open_view.h"
 #include "function_read_failed.h"
 #include "function_rel.h"
@@ -18,14 +18,14 @@ static int cc_open(const char *path, struct fuse_file_info *fi)
 {
     char name[NAME_MAX + 1];
     enum vkind kind = virtual_kind(path, name, sizeof name);
-    if (!is_under_query(path)) {
+    if (!is_virtual(path)) {
         int fd = openat(root_fd, rel(path), fi->flags & ~O_CREAT);
         if (fd < 0)
             return -errno;
         fi->fh = (uint64_t)fd;
         return 0;
     }
-    if (kind != V_PREFIX_FILE && kind != V_FAILED_FILE)
+    if (kind != V_VIEW && kind != V_FAILED_FILE)
         return kind == V_NONE ? -ENOENT : -EISDIR;
     int is_writable = (fi->flags & O_ACCMODE) != O_RDONLY;
     if (is_writable && kind == V_FAILED_FILE)

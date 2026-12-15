@@ -23,6 +23,7 @@ static void on_reference(void *arg, const struct c2mir_ref *ref)
         .type = ref_type_names[ref->kind],
         .name = ref->tag ? ref->tag : ref->name,
         .path = ref->def_fname,
+        .line = ref->line,
     };
     r->options->ref(r->options->arg, &out);
 }

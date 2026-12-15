@@ -9,13 +9,13 @@
 #include <sys/types.h>
 #include <unistd.h>
 #include "ccoup/struct_view_handle.h"
-#include "function_is_under_query.h"
+#include "function_is_virtual.h"
 #include "function_resize_buf.h"
 #include "function_save_view.h"
 static int cc_write(const char *path, const char *in, size_t size, off_t off,
                     struct fuse_file_info *fi)
 {
-    if (!is_under_query(path)) {
+    if (!is_virtual(path)) {
         ssize_t n = pwrite((int)fi->fh, in, size, off);
         return n < 0 ? -errno : (int)n;
     }

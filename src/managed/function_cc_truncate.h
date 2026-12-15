@@ -11,16 +11,16 @@
 #include "ccoup/enum_vkind.h"
 #include "ccoup/global_root_fd.h"
 #include "ccoup/struct_view_handle.h"
-#include "function_is_under_query.h"
+#include "function_is_virtual.h"
 #include "function_rel.h"
 #include "function_resize_buf.h"
 #include "function_virtual_kind.h"
 static int cc_truncate(const char *path, off_t size, struct fuse_file_info *fi)
 {
-    if (is_under_query(path)) {
+    if (is_virtual(path)) {
         struct view_handle *h = fi ? (struct view_handle *)(uintptr_t)fi->fh : NULL;
         char prefix[NAME_MAX + 1];
-        if (virtual_kind(path, prefix, sizeof prefix) != V_PREFIX_FILE)
+        if (virtual_kind(path, prefix, sizeof prefix) != V_VIEW)
             return -EROFS;
         if (!h) /* the text to come replaces all of it anyway */
             return size == 0 ? 0 : -EPERM;

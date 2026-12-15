@@ -20,7 +20,7 @@
 #include "ccoup/struct_view_handle.h"
 #include "function_find_view.h"
 #include "function_free_view.h"
-#include "function_is_under_query.h"
+#include "function_is_virtual.h"
 #include "function_new_view.h"
 #include "function_read_failed.h"
 #include "function_rel.h"
@@ -30,18 +30,18 @@ static int cc_getattr(const char *path, struct stat *st, struct fuse_file_info *
     char name[NAME_MAX + 1];
     enum vkind kind = virtual_kind(path, name, sizeof name);
     if (kind == V_NONE) {
-        if (is_under_query(path))
+        if (is_virtual(path))
             return -ENOENT;
         return fstatat(root_fd, rel(path), st, AT_SYMLINK_NOFOLLOW) ? -errno : 0;
     }
     memset(st, 0, sizeof *st);
     st->st_uid = getuid();
     st->st_gid = getgid();
-    if (kind == V_PREFIX_FILE || kind == V_FAILED_FILE) {
+    if (kind == V_VIEW || kind == V_FAILED_FILE) {
         int rc = 0;
         struct buf b = {0};
         st->st_nlink = 1;
-        st->st_mode = S_IFREG | (kind == V_PREFIX_FILE ? 0644 : 0444);
+        st->st_mode = S_IFREG | (kind == V_VIEW ? 0644 : 0444);
         if (kind == V_FAILED_FILE) {
             rc = read_failed(name, &b, 0);
             st->st_size = (off_t)b.len;

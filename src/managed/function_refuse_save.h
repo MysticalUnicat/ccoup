@@ -10,7 +10,7 @@
 #include "function_keep_view.h"
 #include "function_new_view_id.h"
 /* Keep text that could not be saved, for /query/failed. */
-static void refuse_save(const char *id, const char *prefix, const struct buf *text,
+static void refuse_save(const char *id, const char *query, const struct buf *text,
                         const char *reason)
 {
     struct view *v = *id ? find_view(id) : NULL;
@@ -21,13 +21,13 @@ static void refuse_save(const char *id, const char *prefix, const struct buf *te
             snprintf(v->id, sizeof v->id, "%s", id);
         else
             new_view_id(v->id);
-        v->prefix = strdup(prefix);
+        v->query = strdup(query);
     }
     free(v->failed);
     free(v->reason);
     v->failed = strdup(text->data);
     v->reason = strdup(reason);
-    if (v->prefix && v->failed && v->reason) {
+    if (v->query && v->failed && v->reason) {
         keep_view(v);
         return;
     }
