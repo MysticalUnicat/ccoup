@@ -11,6 +11,7 @@
 struct parse_options {
     parsed_decl_fn *decl; /* for each declaration in the file itself */
     parsed_ref_fn *ref;   /* for each use in the file itself; checks types too */
+    int ref_everywhere;   /* also for uses in included files */
     free_name_fn *free_name; /* for each name used but not declared in the file */
     is_typedef_fn *is_typedef;
     parsed_dep_fn *dep;   /* for each file read */

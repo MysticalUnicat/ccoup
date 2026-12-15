@@ -1,0 +1,189 @@
+#!/bin/sh
+# Checks `ccoup promote`.
+set -eu
+export LC_ALL=C
+here=$(cd "$(dirname "$0")/.." && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+export TMPDIR="$work/tmp"
+mkdir "$TMPDIR"
+fail() { echo "FAIL: $*"; exit 1; }
+cp -r "$here/example/demo" "$work/demo"
+rm -f "$work/demo/demo"
+p=$work/demo
+u=$p/src/unmanaged
+list() { "$here/ccoup" promote "$p" -DLEVEL=3 2>"$work/err" | cut -d' ' -f1,2 > "$work/got"; }
+sum() { (cd "$p" && find . -type f -exec cksum {} + | sort); }
+promote() {
+    "$here/ccoup" promote "$p" "$1" "$2" -DLEVEL=3 > "$work/out" 2> "$work/err" ||
+        fail "promote $1 $2: $(cat "$work/err")"
+    make -s -C "$p" CFLAGS='-w -DLEVEL=3 -Werror=implicit-function-declaration' 2> "$work/cc" >&2 ||
+        fail "build after $1 $2: $(cat "$work/cc")"
+}
+refuse() { # refuse <type> <name> <text of the reason>
+    before=$(sum)
+    "$here/ccoup" promote "$p" "$1" "$2" -DLEVEL=3 2> "$work/err" && fail "$1 $2 promoted"
+    grep -qF -- "$3" "$work/err" || fail "reason for $1 $2: $(cat "$work/err")"
+    [ "$before" = "$(sum)" ] || fail "files changed although $1 $2 was refused"
+}
+file() { printf '%s\n' "$2" | diff -u - "$p/$1" || fail "$1"; }
+
+# The header that was written by hand for it is kept.
+list; echo 'function say_hello' | diff - "$work/got" || fail "list"
+grep -q '^1 of 1 ' "$work/err" || fail "count"
+sed -i 's,^void say,/* Greets. */\nvoid say,' "$p/include/demo/function_say_hello.h"
+promote function say_hello
+file src/unmanaged/hello.c '/* Unmanaged: anything goes here. */
+#include <stdio.h>'
+file src/managed/function_say_hello.c '// ccoup
+#include "demo/function_say_hello.h"
+#include <stdio.h>
+void say_hello(void) { puts("hello from unmanaged"); }'
+file include/demo/function_say_hello.h '// ccoup
+#pragma once
+/* Greets. */
+void say_hello(void);'
+grep -qx 'changed src/unmanaged/hello.c' "$work/out" || fail "output: $(cat "$work/out")"
+"$p/demo" | grep -q 'hello from' || fail "demo"
+list; [ ! -s "$work/got" ] || fail "list after"
+
+cat > "$u/lib.h" <<'END'
+#ifndef LIB_H
+#define LIB_H
+#include <stddef.h>
+#define LIB_MAX 4
+enum lib_mode { LIB_A, LIB_B };
+
+/* A point. */
+struct point { int x, y; };
+struct line { struct point a, b; };
+typedef struct { int n; } lib_count;
+typedef struct both { int n; } both;
+
+// Adds up.
+// Really.
+int lib_sum(struct line *l);
+int lib_max(void);
+
+extern int lib_total;
+int lib_late(size_t n);
+#endif
+END
+cat > "$u/lib.c" <<'END'
+#include "lib.h"
+#include <string.h>
+
+static int half(int x);
+int lib_total = LEVEL;
+static int hidden;
+int pair_a, pair_b;
+
+/* Multiplies.
+ * Slowly. */
+static int twice(int x)
+{
+    return half(x) * 4;
+}
+
+static int half(int x) { return x / 2; }
+
+int lib_sum(struct line *l)
+{
+    return twice(l->a.x) + l->b.y + LIB_B + lib_total;
+}
+int lib_max(void) { return LIB_MAX + hidden; }
+#ifdef LEVEL
+int maybe(void) { return 1; }
+#endif
+int lib_late(size_t n) { return (int)(n + strlen("abc")); }
+int use_both(both *b) { lib_count c = {b->n}; return c.n; }
+#include "part.h"
+int after_part(void) { return in_part(); }
+END
+echo 'static int in_part(void) { return half(8); }' > "$u/part.h"
+make -s -C "$p" CFLAGS='-w -DLEVEL=3' 2>/dev/null || fail "the test itself does not build"
+
+list
+cat > "$work/want" <<'END'
+global lib_total
+function half
+function lib_late
+function use_both
+function after_part
+enum lib_mode
+struct point
+typedef lib_count
+END
+sort "$work/want" | diff - "$(sort "$work/got" > "$work/s"; echo "$work/s")" || fail "list of lib"
+
+refuse function nothing 'does not define it'
+refuse global hidden 'cannot be static'
+refuse global pair_a 'shares lines with global pair_b'
+refuse function twice 'uses function half, which only src/unmanaged/lib.c has; promote that first'
+refuse function lib_max 'uses the macro LIB_MAX from src/unmanaged/lib.h'
+refuse function maybe '#if'
+refuse struct line 'uses struct point from the same header'
+refuse typedef both 'shares lines with struct both'
+refuse enumerator LIB_A 'does not define it'
+
+# Prototypes go, their comments move. Unmanaged users get the header.
+promote function half
+[ -f "$p/src/managed/function_half.h" ] || fail "static function"
+grep -q 'static int half' "$u/lib.c" && fail "prototype left"
+sed -n 3p "$u/lib.c" | grep -qx '#include "function_half.h"' || fail "include: $(head "$u/lib.c")"
+promote function twice
+file src/managed/function_twice.h '// ccoup
+#pragma once
+#include "function_half.h"
+/* Multiplies.
+ * Slowly. */
+static int twice(int x)
+{
+    return half(x) * 4;
+}'
+promote struct point
+grep -q 'A point' "$u/lib.h" && fail "comment left"
+file include/demo/struct_point.h '// ccoup
+#pragma once
+/* A point. */
+struct point { int x, y; };'
+sed -n 7p "$u/lib.h" | grep -qx '#include "demo/struct_point.h"' || fail "place in a header: $(cat "$u/lib.h")"
+promote struct line
+promote enum lib_mode
+promote global lib_total
+promote function lib_sum
+file include/demo/function_lib_sum.h '// ccoup
+#pragma once
+#include "demo/struct_line.h"
+// Adds up.
+// Really.
+int lib_sum(struct line *l);'
+grep -q '"demo/enum_lib_mode.h"' "$p/src/managed/function_lib_sum.c" || fail "includes of lib_sum"
+promote function lib_late
+promote typedef lib_count
+
+# A name that is managed already, or that a file with errors may define.
+echo 'static int half(int x) { return x; }' > "$u/more.h"
+refuse function half 'also in src/managed/function_half.h'
+printf 'int after_part(int) {\n' > "$u/broken.h"
+refuse function after_part 'src/unmanaged/broken.h cannot be parsed by itself, and mentions it'
+rm "$u/more.h" "$u/broken.h"
+
+# Something the rules miss is found by trying: the new header and the old one would
+# need each other.
+cat > "$u/cyc.h" <<'END'
+#pragma once
+struct cyc { int v; };
+int cyc_get(struct cyc *c);
+static int cyc_twice(struct cyc *c) { return cyc_get(c) * 2; }
+END
+printf '#include "cyc.h"\nint cyc_get(struct cyc *c) { return c->v; }\n' > "$u/cyc.c"
+refuse function cyc_get 'that would break'
+grep -q 'nothing declares cyc_get' "$work/err" || fail "what breaks: $(cat "$work/err")"
+promote struct cyc
+promote function cyc_get
+[ -z "$(ls -A "$TMPDIR")" ] || fail "temporary files left"
+for args in "$p function" "$p function half x" "$p half" ""; do
+    "$here/ccoup" promote $args 2>/dev/null && fail "wrong usage accepted: $args"
+done
+echo "promote: all tests passed"

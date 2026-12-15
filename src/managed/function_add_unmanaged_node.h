@@ -12,5 +12,6 @@ static void add_unmanaged_node(void *arg, const struct parsed_decl *d)
         add_node(f->graph, &(struct node){
             .path = (char *)f->path, .type = (char *)d->type, .name = (char *)d->name,
             .ns = -1, .first = d->first_line, .last = d->last_line,
+            .is_static = d->is_static,
         });
 }

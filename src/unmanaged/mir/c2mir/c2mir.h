@@ -66,7 +66,8 @@ enum c2mir_ref_kind {
 struct c2mir_ref {
   enum c2mir_ref_kind kind;
   const char *name;
-  const char *tag;                /* the enum of an enumerator, NULL if unnamed */
+  const char *tag;                /* the enum of an enumerator, NULL if unnamed; NAME
+                                     for an unknown struct, union or enum */
   const char *fname; int line;    /* of the use; of the macro call if a macro made it */
   const char *def_fname; int def_line; /* of the declaration; NULL if unknown */
 };

@@ -12,6 +12,9 @@ Piece 1: a FUSE view of a naked Ccoup project.
     ./ccoup deps <project-dir> <file> [-D...]    # list what a file uses
     ./ccoup includes <project-dir> <file> [-D...]  # work out a file's #include lines
 
+    ./ccoup promote <project-dir> [-D...]                # list what could be managed
+    ./ccoup promote <project-dir> <type> <name> [-D...]  # make it managed
+
 `new` makes a project with a `main` that does nothing, a `Makefile` and the
 directories below. The name of the project is that of its directory, which must be
 new or empty. The mountpoint is made too if it does not exist.
@@ -110,6 +113,40 @@ and empty `// ccoup` lines are left out of the query output; the files themselve
 keep them.
 
 See `example/demo` for a small sample project.
+
+## Promoting unmanaged code
+
+`ccoup promote <project-dir>` lists the declarations in `src/unmanaged/` that can be
+moved to managed files as they are. With a type and a name, it moves one:
+
+    $ ./ccoup promote example/demo
+    function say_hello src/unmanaged/hello.c:3
+    1 of 1 unmanaged declarations can be promoted
+    $ ./ccoup promote example/demo function say_hello
+    changed include/demo/function_say_hello.h
+    new src/managed/function_say_hello.c
+    changed src/managed/function_main.c
+    changed src/unmanaged/hello.c
+
+- The declaration is taken out of its file, together with the comment right above
+  it. (One on the first line of a file is taken to be about the file.)
+- Its prototypes in unmanaged files go too, and their comments move to the new
+  header. If there is a header for it in `include/` already, that one is used.
+- Unmanaged code that uses it gets an `#include` of the new header, so it has to be
+  compiled with `-Iinclude -Isrc/managed`, like managed code.
+- `#include` lines of managed files are worked out again.
+
+Some things cannot be moved, or not yet. Asking for one by name tells why:
+
+- unions, static globals, and what shares its lines with something else, like
+  `int a, b;` or `typedef struct foo { ... } foo;`
+- what is between `#if` and `#endif`, is made by a macro, or uses a macro of the project
+- what uses something that only its own file has: promote that first
+- names that are defined more than once, or that a file with errors mentions
+
+A promotion is first tried in a temporary copy. If any code would have new errors, or
+use something that is no longer declared, nothing is changed. The list is made without
+trying, so now and then something on it is refused.
 
 ## Saving a view
 

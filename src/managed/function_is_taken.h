@@ -17,11 +17,12 @@ static int is_taken(const struct edit *e)
     char include[PATH_MAX], path[PATH_MAX];
     if (find_managed(include, sizeof include, &l, e->type, e->name)) {
         include_path(path, sizeof path, include);
-        if (!e->old || (strcmp(path, e->old->path) != 0 &&
-                        strcmp(path, e->old_header) != 0))
+        if ((!e->old || strcmp(path, e->old->path) != 0) &&
+            strcmp(path, e->old_header) != 0)
             return 1;
     }
-    snprintf(path, sizeof path, "src/managed/%s_%s.c", e->type, e->name);
-    return file_present(project_path, NULL, path) &&
-           (!e->old || strcmp(path, e->old->path) != 0);
+    return snprintf(path, sizeof path, "src/managed/%s_%s.c", e->type, e->name) >=
+               PATH_MAX ||
+           (file_present(project_path, NULL, path) &&
+            (!e->old || strcmp(path, e->old->path) != 0));
 }

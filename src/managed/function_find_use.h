@@ -15,6 +15,8 @@
 static void find_use(struct graph *g, const struct use *u)
 {
     g->n_hits = 0;
+    if (strcmp(u->type, "macro") == 0 || (u->path && !*u->path))
+        return;
     if (u->path && !is_unmanaged_path(u->path)) {
         if (!hit_managed(g, u->type, u->name))
             hit_constant(g, u->name); /* of an enum without a name */

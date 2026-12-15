@@ -3,15 +3,18 @@
 #include <dirent.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include "ccoup/global_root_fd.h"
 #include "ccoup/struct_graph.h"
+#include "function_free_strings.h"
+#include "function_list_unmanaged.h"
 #include "function_node_cmp.h"
 #include "function_scan_dir.h"
-#include "function_scan_unmanaged_dir.h"
+#include "function_scan_unmanaged_file.h"
 /* Add all declarations, or only the managed ones. */
 static int load_graph(struct graph *g, int only_managed)
 {
@@ -38,7 +41,12 @@ static int load_graph(struct graph *g, int only_managed)
         rc = scan_dir(g, "src/managed", 1);
     if (!rc && g->n)
         qsort(g->v, g->n, sizeof *g->v, node_cmp);
+    char **files = NULL;
+    size_t n = 0, cap = 0;
     if (!rc && !only_managed)
-        rc = scan_unmanaged_dir(g, "src/unmanaged");
+        rc = list_unmanaged("src/unmanaged", &files, &n, &cap);
+    for (size_t i = 0; !rc && i < n; i++)
+        rc = scan_unmanaged_file(g, files[i]);
+    free_strings(files, n);
     return rc;
 }

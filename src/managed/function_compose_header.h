@@ -37,7 +37,7 @@ static int compose_header(struct edit *e, struct change_list *plan, struct buf *
             rc = change_set(plan, e->header, file.data);
         goto done;
     }
-    if (file.len && strcmp(e->header, e->old_header) == 0 &&
+    if (e->old && file.len && strcmp(e->header, e->old_header) == 0 &&
         signature(&before, e->old->type, e->old->text) &&
         same_code(before.data, new.data)) {
         rc = change_set(plan, e->header, file.data);
@@ -51,7 +51,7 @@ static int compose_header(struct edit *e, struct change_list *plan, struct buf *
         const char *code = code_start(text.data), *end = code_until(code, ";");
         if (*code && (!end || *code_start(end + 1))) {
             buf_printf(reason, "%s declares more than %s; change it by hand first\n",
-                       e->old_header, e->old->name);
+                       e->old_header, e->name);
             rc = -EINVAL;
         }
         text.len = (size_t)(code - text.data);

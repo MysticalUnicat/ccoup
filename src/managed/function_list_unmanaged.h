@@ -10,16 +10,15 @@
 #include <string.h>
 #include <sys/stat.h>
 #include "ccoup/global_root_fd.h"
-#include "ccoup/struct_graph.h"
-#include "function_scan_unmanaged_file.h"
-/* Scan every .c and .h under dir, in name order. */
-static int scan_unmanaged_dir(struct graph *g, const char *dir)
+#include "function_add_string.h"
+/* Collect the paths of every .c and .h under dir, in name order. */
+static int list_unmanaged(const char *dir, char ***v, size_t *n, size_t *cap)
 {
     struct dirent **list;
-    int n = scandirat(root_fd, dir, &list, NULL, alphasort), rc = 0;
-    if (n < 0)
+    int count = scandirat(root_fd, dir, &list, NULL, alphasort), rc = 0;
+    if (count < 0)
         return errno == ENOENT ? 0 : -errno;
-    for (int i = 0; i < n; i++) {
+    for (int i = 0; i < count; i++) {
         const char *name = list[i]->d_name, *dot = strrchr(name, '.');
         char path[PATH_MAX];
         struct stat st;
@@ -27,10 +26,11 @@ static int scan_unmanaged_dir(struct graph *g, const char *dir)
             snprintf(path, sizeof path, "%s/%s", dir, name) < PATH_MAX &&
             fstatat(root_fd, path, &st, AT_SYMLINK_NOFOLLOW) == 0) {
             if (S_ISDIR(st.st_mode))
-                rc = scan_unmanaged_dir(g, path);
+                rc = list_unmanaged(path, v, n, cap);
             else if (S_ISREG(st.st_mode) && dot &&
-                     (!strcmp(dot, ".c") || !strcmp(dot, ".h")))
-                rc = scan_unmanaged_file(g, path);
+                     (!strcmp(dot, ".c") || !strcmp(dot, ".h")) &&
+                     !add_string(v, n, cap, path))
+                rc = -ENOMEM;
         }
         free(list[i]);
     }

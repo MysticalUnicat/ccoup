@@ -6977,7 +6977,7 @@ static node_t process_tag (c2m_ctx_t c2m_ctx, node_t r, node_t id, node_t decl_l
     if (found_p)
       report_symbol (c2m_ctx, S_TAG, id, scope);
     else
-      report_reference (c2m_ctx, C2MIR_REF_UNKNOWN, id->u.s.s, NULL, POS (id), no_pos);
+      report_reference (c2m_ctx, C2MIR_REF_UNKNOWN, id->u.s.s, id->u.s.s, POS (id), no_pos);
   }
   return r;
 }

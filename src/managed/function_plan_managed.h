@@ -15,6 +15,7 @@
 #include "function_change_set.h"
 #include "function_compose.h"
 #include "function_compose_header.h"
+#include "function_find_bare_header.h"
 #include "function_free_change_list.h"
 #include "function_free_include_list.h"
 #include "function_identify.h"
@@ -36,8 +37,11 @@ static int plan_managed(struct edit *edits, size_t n, struct change_list *plan,
         if (!(rc = start_edit(&edits[i], reason)))
             rc = change_set(plan, edits[i].path, edits[i].text);
     for (size_t i = 0; !rc && i < n; i++)
-        if (!(rc = identify(&edits[i], plan, reason)))
+        if (!(rc = identify(&edits[i], plan, reason))) {
+            if (!edits[i].old)
+                find_bare_header(&edits[i]);
             rc = place_edit(&edits[i], reason);
+        }
     free_change_list(plan);
 
     for (size_t i = 0; !rc && i < n; i++) {
@@ -52,10 +56,10 @@ static int plan_managed(struct edit *edits, size_t n, struct change_list *plan,
                 buf_printf(reason, "%s %s is defined twice\n", e->type, e->name);
                 rc = -EINVAL;
             }
+        if (!rc && e->is_moved && e->old_header[0])
+            rc = change_set(plan, e->old_header, NULL);
         if (!rc && e->is_moved && e->old) {
             rc = change_set(plan, e->old->path, NULL);
-            if (!rc && e->old_header[0])
-                rc = change_set(plan, e->old_header, NULL);
             if (!rc && !add_string(&names, &n_names, &cap_names, e->old->name))
                 rc = -ENOMEM;
         }
