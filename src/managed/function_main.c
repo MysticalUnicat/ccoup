@@ -4,15 +4,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "ccoup/global_fuse_ops.h"
-#include "ccoup/global_n_project_defines.h"
-#include "ccoup/global_project_defines.h"
-#include "function_cmd_decls.h"
-#include "function_cmd_deps.h"
-#include "function_cmd_includes.h"
-#include "function_cmd_promote.h"
-#include "function_new_project.h"
-#include "function_open_project.h"
+#include "ccoup/global_ccoup_fuse_ops.h"
+#include "ccoup/global_ccoup_n_project_defines.h"
+#include "ccoup/global_ccoup_project_defines.h"
+#include "function_ccoup_cmd_decls.h"
+#include "function_ccoup_cmd_deps.h"
+#include "function_ccoup_cmd_includes.h"
+#include "function_ccoup_cmd_promote.h"
+#include "function_ccoup_new_project.h"
+#include "function_ccoup_open_project.h"
 /* Ccoup, piece 1: a FUSE view of a "naked" Ccoup project.
  *
  *   ccoup <project-dir> <mountpoint> [-D...] [fuse options]
@@ -38,7 +38,7 @@
  *
  * A declaration lives in a file named <namespace>_<name>.<ext>, where the
  * namespace is struct, enum, function, global or typedef. Declarations are
- * found in include/<project_name>/ and src/managed/. Their file names are
+ * found in include/<ccoup_project_name>/ and src/managed/. Their file names are
  * trusted; files under src/unmanaged/ are parsed to find what they define.
  */
 int main(int argc, char *argv[])
@@ -51,19 +51,19 @@ int main(int argc, char *argv[])
     }
     int (*cmd)(const char *, const char *, char **, size_t) =
         argc < 2 || is_new               ? NULL
-        : !strcmp(argv[1], "decls")    ? cmd_decls
-        : !strcmp(argv[1], "deps")     ? cmd_deps
-        : !strcmp(argv[1], "includes") ? cmd_includes
+        : !strcmp(argv[1], "decls")    ? ccoup_cmd_decls
+        : !strcmp(argv[1], "deps")     ? ccoup_cmd_deps
+        : !strcmp(argv[1], "includes") ? ccoup_cmd_includes
                                          : NULL;
     int is_promote = !is_new && argc > 1 && strcmp(argv[1], "promote") == 0;
     int has_name = is_promote && argc > 3 && argv[3][0] != '-';
     int n = is_promote ? (has_name ? 5 : 3) : cmd ? 4 : 3, bad = argc < n;
-    project_defines = calloc((size_t)argc + 1, sizeof *project_defines);
-    if (!project_defines)
+    ccoup_project_defines = calloc((size_t)argc + 1, sizeof *ccoup_project_defines);
+    if (!ccoup_project_defines)
         return 1;
     for (int i = n; i < argc; i++)
         if (strncmp(argv[i], "-D", 2) == 0 && argv[i][2])
-            project_defines[n_project_defines++] = argv[i] + 2;
+            ccoup_project_defines[ccoup_n_project_defines++] = argv[i] + 2;
         else if (cmd || is_promote)
             bad = 1;
         else
@@ -82,15 +82,15 @@ int main(int argc, char *argv[])
         return 2;
     }
     if (cmd)
-        return cmd(argv[2], argv[3], project_defines, n_project_defines);
+        return cmd(argv[2], argv[3], ccoup_project_defines, ccoup_n_project_defines);
     if (is_promote)
-        return !open_project(argv[2]) ||
-               cmd_promote(has_name ? argv[3] : NULL, has_name ? argv[4] : NULL);
-    if (is_new && new_project(argv[1], argv[2]) != 0)
+        return !ccoup_open_project(argv[2]) ||
+               ccoup_cmd_promote(has_name ? argv[3] : NULL, has_name ? argv[4] : NULL);
+    if (is_new && ccoup_new_project(argv[1], argv[2]) != 0)
         return 1;
-    if (!open_project(argv[1]))
+    if (!ccoup_open_project(argv[1]))
         return 1;
     /* Drop the project dir from argv; the rest goes to FUSE. */
     argv[1] = argv[0];
-    return fuse_main(argc - 1, argv + 1, &fuse_ops, NULL);
+    return fuse_main(argc - 1, argv + 1, &ccoup_fuse_ops, NULL);
 }

@@ -51,7 +51,7 @@ A name that the file does not declare itself is looked for in this order:
    `typedef_foo.h`, `struct_foo.h` and so on; constants are looked for in all
    managed enums
 2. system names: C11, POSIX and common Linux ones, about 1600, are built in (see
-   `src/managed/global_system_headers.c`)
+   `src/managed/global_ccoup_system_headers.c`)
 3. headers in `src/unmanaged/`
 
 Other headers, such as a library's `<fuse3/fuse.h>`, must be included by hand and
@@ -90,7 +90,7 @@ changes the declarations, see below. A view exists for every name, so the ones i
 
 A prefix matches in every namespace, ignoring case: `prefix/vec_.c` has `vec_push` but
 not `struct vec`; `prefix/vec.c` has both. The other queries want a whole name, in any
-namespace: `depends_on/buf.c` is about `struct buf`, and about a function `buf` if there
+namespace: `depends_on/vec.c` is about `struct vec`, and about a function `vec` if there
 is one. The name of a constant stands for its enum, and using a constant counts as using
 the enum.
 
@@ -215,7 +215,9 @@ Its own code is in `include/ccoup` and `src/managed`, with MIR as unmanaged code
 so it can be viewed through itself:
 
     mkdir -p /tmp/soup && ./ccoup . /tmp/soup
-    cat /tmp/soup/query/prefix/buf.c
+    cat /tmp/soup/query/prefix/ccoup_buf.c
+
+All of its names start with `ccoup_` (`CCOUP_` for constants), except for `main`.
 
 Unlike in the demo, the `Makefile` does not compile every unmanaged `.c`: most of
 MIR's are fragments that `mir.c` and `c2mir.c` include.

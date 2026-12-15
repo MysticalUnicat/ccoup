@@ -10,8 +10,8 @@ CC=${CC:-cc}
 cat > "$work/gen.c" <<'END'
 #include <stdio.h>
 #include <string.h>
-#include "ccoup/global_system_headers.h"
-static void gen(int n, const char *kind, const char *use, const struct system_header *h)
+#include "ccoup/global_ccoup_system_headers.h"
+static void gen(int n, const char *kind, const char *use, const struct ccoup_system_header *h)
 {
     char path[64], names[16384];
     snprintf(path, sizeof path, "%d.%s.c", n, kind);
@@ -29,14 +29,14 @@ static void gen(int n, const char *kind, const char *use, const struct system_he
 }
 int main(void)
 {
-    for (int n = 0; system_headers[n].path; n++) {
-        gen(n, "name", "extern __typeof__(%s) *c_%s;", &system_headers[n]);
-        gen(n, "struct", "extern char c_%2$s[sizeof(struct %1$s)];", &system_headers[n]);
-        gen(n, "union", "extern char c_%2$s[sizeof(union %1$s)];", &system_headers[n]);
+    for (int n = 0; ccoup_system_headers[n].path; n++) {
+        gen(n, "name", "extern __typeof__(%s) *c_%s;", &ccoup_system_headers[n]);
+        gen(n, "struct", "extern char c_%2$s[sizeof(struct %1$s)];", &ccoup_system_headers[n]);
+        gen(n, "union", "extern char c_%2$s[sizeof(union %1$s)];", &ccoup_system_headers[n]);
     }
 }
 END
-$CC -w -I"$here/include" -o "$work/gen" "$work/gen.c" "$here/src/managed/global_system_headers.c"
+$CC -w -I"$here/include" -o "$work/gen" "$work/gen.c" "$here/src/managed/global_ccoup_system_headers.c"
 cd "$work"
 ./gen
 for f in *.name.c; do
