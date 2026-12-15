@@ -2641,14 +2641,12 @@ static void check_pragma (c2m_ctx_t c2m_ctx, token_t t, VARR (token_t) * tokens)
 
   i = 0;
   if (i < tokens_len && tokens_arr[i]->code == ' ') i++;
-#ifdef _WIN32
   if (i + 1 == tokens_len && tokens_arr[i]->code == T_ID
       && strcmp (tokens_arr[i]->repr, "once") == 0) {
     pre_ctx_t pre_ctx = c2m_ctx->pre_ctx;
     VARR_PUSH (char_ptr_t, once_include_files, cs->fname);
     return;
   }
-#endif
   if (i >= tokens_len || tokens_arr[i]->code != T_ID || strcmp (tokens_arr[i]->repr, "STDC") != 0) {
     warning (c2m_ctx, t->pos, "unknown pragma");
     return;
@@ -5507,14 +5505,81 @@ err0:
   return err_node;
 }
 
+static const char *decl_name (node_t id) { return id->code == N_ID ? id->u.s.s : NULL; }
+
+/* Report file-scope declaration R (what transl_unit appends to the module) to
+   the declaration callback.  Its first token is recorded token number START
+   and its last one is the token before the current one. */
+static void report_declaration (c2m_ctx_t c2m_ctx, node_t r, size_t start) {
+  parse_ctx_t parse_ctx = c2m_ctx->parse_ctx;
+  pos_t first = VARR_GET (token_t, recorded_tokens, start)->pos;
+  pos_t last = VARR_GET (token_t, recorded_tokens, next_token_index - 2)->pos;
+  int func_def_p = r->code == N_FUNC_DEF;
+  struct c2mir_decl decl;
+
+  if (c2m_options->declaration == NULL) return;
+  decl.fname = first.fname;
+  decl.first_line = first.lno;
+  decl.last_line = last.lno;
+  for (node_t el = func_def_p ? r : r->code == N_LIST ? NL_HEAD (r->u.ops) : NULL; el != NULL;
+       el = func_def_p ? NULL : NL_NEXT (el)) {
+    node_t specs, declarator, op;
+    int typedef_p = FALSE, extern_p = FALSE;
+
+    if (el->code != N_FUNC_DEF && el->code != N_SPEC_DECL) continue;
+    specs = NL_HEAD (el->u.ops);
+    declarator = NL_NEXT (specs);
+    if (specs->code == N_SHARE) specs = NL_HEAD (specs->u.ops);
+    decl.static_p = FALSE;
+    for (op = NL_HEAD (specs->u.ops); op != NULL; op = NL_NEXT (op)) {
+      if (op->code == N_TYPEDEF) typedef_p = TRUE;
+      if (op->code == N_EXTERN) extern_p = TRUE;
+      if (op->code == N_STATIC) decl.static_p = TRUE;
+    }
+    if (func_def_p || el == NL_HEAD (r->u.ops)) { /* specifiers are shared by all declarators */
+      int static_p = decl.static_p;
+
+      decl.static_p = FALSE;
+      for (op = NL_HEAD (specs->u.ops); op != NULL; op = NL_NEXT (op)) {
+        if (op->code != N_STRUCT && op->code != N_UNION && op->code != N_ENUM) continue;
+        decl.definition_p = NL_EL (op->u.ops, 1)->code != N_IGNORE;
+        /* "struct s;" declares s but "struct s v;" only uses it */
+        if (!decl.definition_p && declarator->code != N_IGNORE) continue;
+        decl.kind = (op->code == N_STRUCT  ? C2MIR_DECL_STRUCT
+                     : op->code == N_UNION ? C2MIR_DECL_UNION
+                                           : C2MIR_DECL_ENUM);
+        decl.name = decl_name (NL_HEAD (op->u.ops));
+        c2m_options->declaration (c2m_options->declaration_user_data, &decl);
+      }
+      decl.static_p = static_p;
+    }
+    if (declarator->code != N_DECL) continue;
+    decl.name = decl_name (NL_HEAD (declarator->u.ops));
+    op = NL_HEAD (NL_EL (declarator->u.ops, 1)->u.ops);
+    if (typedef_p) {
+      decl.kind = C2MIR_DECL_TYPEDEF;
+      decl.definition_p = TRUE;
+    } else if (op != NULL && op->code == N_FUNC) {
+      decl.kind = C2MIR_DECL_FUNCTION;
+      decl.definition_p = func_def_p;
+    } else {
+      decl.kind = C2MIR_DECL_GLOBAL;
+      decl.definition_p = !extern_p || NL_EL (el->u.ops, 4)->code != N_IGNORE;
+    }
+    c2m_options->declaration (c2m_options->declaration_user_data, &decl);
+  }
+}
+
 D (transl_unit) {
   parse_ctx_t parse_ctx = c2m_ctx->parse_ctx;
   node_t list, ds, d, dl, r, func, param_list, p, par_declarator, id;
+  size_t start;
 
   // curr_token->code = ';'; /* for error recovery */
   read_token (c2m_ctx);
   list = new_node (c2m_ctx, N_LIST);
   while (!C (T_EOFILE)) { /* external-declaration */
+    start = next_token_index - 1;
     if ((r = TRY (declaration)) != err_node) {
     } else {
       PAE (declaration_specs, (node_t) 1, err);
@@ -5548,6 +5613,7 @@ D (transl_unit) {
       r = new_pos_node4 (c2m_ctx, N_FUNC_DEF, POS (d), ds, d, dl, r);
       curr_scope = d->attr;
     }
+    report_declaration (c2m_ctx, r, start);
     op_flat_append (c2m_ctx, list, r);
     continue;
   decl_err:
