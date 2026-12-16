@@ -15,6 +15,8 @@ There is a small project in `example/demo`, and Ccoup is one itself:
     mkdir -p /tmp/soup && ./ccoup . /tmp/soup
     cat /tmp/soup/query/depends_on/ccoup_buf_add.c
 
+[DETAILS.md](DETAILS.md) has all the rules, with examples.
+
 ## Layout
 
     include/<module>/*.h   a header per declaration
