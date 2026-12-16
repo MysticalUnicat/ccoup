@@ -2,3 +2,4 @@
 /example/demo/demo
 /.claude/worktrees/
 /build/
+.ccoup-cache.db*

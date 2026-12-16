@@ -32,6 +32,9 @@ static enum ccoup_vkind ccoup_virtual_kind(const char *path, char *rest, size_t 
   if (strcmp(path, "/query") == 0) {
     return CCOUP_V_QUERY;
   }
+  if (strcmp(path, "/query/.ccoup") == 0) {
+    return CCOUP_V_PROJECT;
+  }
   if (strcmp(path, "/query/failed") == 0) {
     return CCOUP_V_FAILED;
   }
@@ -54,7 +57,7 @@ static enum ccoup_vkind ccoup_virtual_kind(const char *path, char *rest, size_t 
     if (n < 3 || strcmp(name + n - 2, ".c") != 0 || strchr(name, '/') || strlen(*t) + 1 + n - 2 >= size) {
       continue;
     }
-    snprintf(rest, size, "%s %.*s", *t, (int)n - 2, name);
+    snprintf(rest, size, "%.15s %.*s", *t, (int)n - 2, name);
     return CCOUP_V_VIEW;
   }
   return CCOUP_V_NONE;

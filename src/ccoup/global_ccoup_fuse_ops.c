@@ -3,6 +3,7 @@
 #include <fuse3/fuse.h>
 #include "function_ccoup_fuse_chmod.h"
 #include "function_ccoup_fuse_create.h"
+#include "function_ccoup_fuse_destroy.h"
 #include "function_ccoup_fuse_flush.h"
 #include "function_ccoup_fuse_fsync.h"
 #include "function_ccoup_fuse_getattr.h"
@@ -22,6 +23,7 @@
 #include "function_ccoup_fuse_write.h"
 const struct fuse_operations ccoup_fuse_ops = {
   .init = ccoup_fuse_init,
+  .destroy = ccoup_fuse_destroy,
   .getattr = ccoup_fuse_getattr,
   .readdir = ccoup_fuse_readdir,
   .open = ccoup_fuse_open,

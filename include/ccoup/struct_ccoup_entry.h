@@ -18,5 +18,6 @@ struct ccoup_entry {
   size_t n_deps, cap_deps;
   int result; /* of ccoup_parse_file */
   int out_of_memory;
+  int is_loaded; /* from the database */
   struct timespec parsed;
 };

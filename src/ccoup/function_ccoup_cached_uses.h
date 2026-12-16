@@ -22,14 +22,19 @@
 #include "function_ccoup_is_current.h"
 #include "function_ccoup_is_typedef_use.h"
 #include "function_ccoup_is_unmanaged_path.h"
+#include "function_ccoup_load_entry.h"
 #include "function_ccoup_names_text.h"
 #include "function_ccoup_read_file.h"
 #include "function_ccoup_set_module.h"
+#include "function_ccoup_store_entry.h"
 /* What a file uses, or NULL if out of memory. Managed files do not need to have
  * their #include lines, and their names are not looked up yet. */
 static const struct ccoup_entry *ccoup_cached_uses(struct ccoup_include_list *l, const char *file) {
   struct ccoup_entry *e = ccoup_cache_entry(&ccoup_use_cache, file);
   int is_managed = !ccoup_is_unmanaged_path(file);
+  if (e && !e->n_deps) {
+    ccoup_load_entry(e, "uses", ccoup_project_path);
+  }
   /* If it could not be parsed, some new typedef may have changed that. */
   if (!e || (ccoup_is_current(e) && !(is_managed && e->result))) {
     return e;
@@ -65,6 +70,7 @@ static const struct ccoup_entry *ccoup_cached_uses(struct ccoup_include_list *l,
   free(text.data);
   free(stripped.data);
   if (!e->out_of_memory) {
+    ccoup_store_entry(e, "uses", ccoup_project_path);
     return e;
   }
   ccoup_clear(e);

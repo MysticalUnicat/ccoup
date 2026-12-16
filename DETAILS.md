@@ -2,7 +2,7 @@
 
 The long version of [README.md](README.md).
 
-    make                      # needs libfuse3-dev
+    make                      # needs libfuse3-dev, libsqlite3-dev
     ./ccoup new <project-dir> <mountpoint>       # make an empty project and mount it
     ./ccoup <project-dir> <mountpoint> [-D...]   # mount a project
     fusermount3 -u <mountpoint>
@@ -163,6 +163,30 @@ Some things cannot be moved, or not yet. Asking for one by name tells why:
 A promotion is first tried in a temporary copy. If any code would have new errors, or
 use something that is no longer declared, nothing is changed. The list is made without
 trying, so now and then something on it is refused.
+
+## Queries without opening a file
+
+`ccoup query` prints the same views:
+
+    ./ccoup query example/demo depends_on vec_push
+    ./ccoup query example/demo module demo
+    ./ccoup query example/demo src
+
+If the project is mounted, by any path, the view comes from there and can be saved there.
+If not, its first line says so, and it cannot be saved.
+
+Parsing takes time, so what was found in files is kept in an SQLite database,
+`.ccoup-cache.db` in the project. It is made again whenever the project is mounted, and
+then filled for all files in the background. While mounted, everything that is parsed is
+written to it too, and no other process can use it; the mount does not show it.
+
+When nothing is mounted, `query`, `promote` and `includes` use it, and add what is
+missing. They only check that a file, and the headers it includes, have the same size and
+times as when it was parsed. It is made again if it is damaged or from another build of
+Ccoup, so it can be deleted at any time.
+
+It is for one set of `-D` options. Without any, `query` uses those that it was made with;
+with others, it makes it again. `promote` and `includes` do without it if theirs differ.
 
 ## Saving a view
 

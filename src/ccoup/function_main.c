@@ -4,6 +4,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
+#include "ccoup/enum_ccoup_db_mode.h"
 #include "ccoup/global_ccoup_fuse_ops.h"
 #include "ccoup/global_ccoup_n_project_defines.h"
 #include "ccoup/global_ccoup_project_defines.h"
@@ -11,13 +13,17 @@
 #include "function_ccoup_cmd_deps.h"
 #include "function_ccoup_cmd_includes.h"
 #include "function_ccoup_cmd_promote.h"
+#include "function_ccoup_cmd_query.h"
 #include "function_ccoup_new_project.h"
+#include "function_ccoup_open_db.h"
 #include "function_ccoup_open_project.h"
 /* Ccoup, piece 1: a FUSE view of a "naked" Ccoup project.
  *
  *   ccoup <project-dir> <mountpoint> [-D...] [fuse options]
  *   ccoup new <project-dir> <mountpoint> [-D...] [fuse options]
  *                                      make an empty project and mount it
+ *   ccoup query <project-dir> <query> [<name>] [-D...]
+ *                                      print a view, see below
  *   ccoup decls <project-dir> <file> [-D...]   list the declarations in a file
  *   ccoup deps <project-dir> <file> [-D...]    list what a file uses
  *   ccoup includes <project-dir> <file> [-D...]
@@ -36,6 +42,10 @@
  *   /src/<module>.c              everything in a module
  *   /src.c                       everything managed
  *   /query/failed/<id>/          what could not be saved, and why
+ *
+ * "ccoup query" prints the same views: "prefix <prefix>", "depends_on <name>" and so
+ * on, "module <module>", or "src". What was found in files is cached in
+ * .ccoup-cache.db in the project.
  *
  * A declaration lives in a file named <namespace>_<name>.<ext>, where the
  * namespace is struct, enum, function, global or typedef. Declarations are
@@ -56,9 +66,11 @@ int main(int argc, char *argv[]) {
                                                             : !strcmp(argv[1], "includes") ? ccoup_cmd_includes
                                                                                            : NULL;
   int is_promote = !is_new && argc > 1 && strcmp(argv[1], "promote") == 0;
+  int is_query = !is_new && argc > 1 && strcmp(argv[1], "query") == 0;
+  int is_src = is_query && argc > 3 && strcmp(argv[3], "src") == 0;
   int has_name = is_promote && argc > 3 && argv[3][0] != '-';
   int has_module = has_name && argc > 5 && argv[5][0] != '-';
-  int n = is_promote ? (has_module ? 6 : has_name ? 5 : 3) : cmd ? 4 : 3, bad = argc < n;
+  int n = is_query ? (is_src ? 4 : 5) : is_promote ? (has_module ? 6 : has_name ? 5 : 3) : cmd ? 4 : 3, bad = argc < n;
   ccoup_project_defines = calloc((size_t)argc + 1, sizeof *ccoup_project_defines);
   if (!ccoup_project_defines) {
     return 1;
@@ -66,13 +78,13 @@ int main(int argc, char *argv[]) {
   for (int i = n; i < argc; i++) {
     if (strncmp(argv[i], "-D", 2) == 0 && argv[i][2]) {
       ccoup_project_defines[ccoup_n_project_defines++] = argv[i] + 2;
-    } else if (cmd || is_promote) {
+    } else if (cmd || is_promote || is_query) {
       bad = 1;
     } else {
       argv[n++] = argv[i]; /* for FUSE */
     }
   }
-  if (!cmd && !is_promote && !bad) {
+  if (!cmd && !is_promote && !is_query && !bad) {
     argv[argc = n] = NULL;
   }
   if (bad) {
@@ -81,17 +93,29 @@ int main(int argc, char *argv[]) {
             "[fuse options]\n"
             "       %s decls|deps|includes <project-dir> <file> "
             "[-D<name>[=<value>]...]\n"
+            "       %s query <project-dir> prefix|with_dep|depends_on|related_to|module <name> "
+            "[-D<name>[=<value>]...]\n"
+            "       %s query <project-dir> src\n"
             "       %s promote <project-dir> [<type> <name> [<module>]] "
             "[-D<name>[=<value>]...]\n",
-            argv[0], argv[0], argv[0]);
+            argv[0], argv[0], argv[0], argv[0], argv[0]);
     return 2;
+  }
+  if (is_query) {
+    return !ccoup_open_project(argv[2]) ? 1 : ccoup_cmd_query(argv[2], argv[3], is_src ? NULL : argv[4]);
+  }
+  if (cmd == ccoup_cmd_includes && access(argv[2], F_OK) == 0 && ccoup_open_project(argv[2])) {
+    ccoup_open_db(CCOUP_DB_SHARE);
   }
   if (cmd) {
     return cmd(argv[2], argv[3], ccoup_project_defines, ccoup_n_project_defines);
   }
   if (is_promote) {
-    return !ccoup_open_project(argv[2]) ||
-           ccoup_cmd_promote(has_name ? argv[3] : NULL, has_name ? argv[4] : NULL, has_module ? argv[5] : NULL);
+    if (!ccoup_open_project(argv[2])) {
+      return 1;
+    }
+    ccoup_open_db(CCOUP_DB_SHARE);
+    return ccoup_cmd_promote(has_name ? argv[3] : NULL, has_name ? argv[4] : NULL, has_module ? argv[5] : NULL);
   }
   if (is_new && ccoup_new_project(argv[1], argv[2]) != 0) {
     return 1;

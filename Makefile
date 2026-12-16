@@ -1,5 +1,5 @@
 CFLAGS ?= -O2 -g -Wall -Wextra
-FUSE_LIBS := $(shell pkg-config --libs fuse3)
+LIBS := $(shell pkg-config --libs fuse3 sqlite3)
 
 CPPFLAGS += -Iinclude -Isrc -D_GNU_SOURCE -DFUSE_USE_VERSION=31 -MMD -MP
 # MIR needs signed chars; its own warnings are not ours to fix.
@@ -11,7 +11,7 @@ MIR_OBJS := build/mir.o build/c2mir.o
 OBJS := $(patsubst src/ccoup/%.c,build/ccoup/%.o,$(wildcard src/ccoup/*.c))
 
 ccoup: $(OBJS) $(MIR_OBJS)
-	$(CC) $(CFLAGS) -o $@ $^ $(FUSE_LIBS) -lpthread -lm
+	$(CC) $(CFLAGS) -o $@ $^ $(LIBS) -lpthread -lm
 
 build/ccoup/%.o: src/ccoup/%.c | build/ccoup
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
@@ -29,6 +29,7 @@ test: ccoup
 	sh tests/run.sh
 	sh tests/write.sh
 	sh tests/query.sh
+	sh tests/cache.sh
 	sh tests/new.sh
 	sh tests/modules.sh
 	sh tests/remove.sh

@@ -13,7 +13,7 @@ rm -f "$work/demo/demo"
 p=$work/demo
 u=$p/src/unmanaged
 list() { "$here/ccoup" promote "$p" -DLEVEL=3 2>"$work/err" | cut -d' ' -f1,2 > "$work/got"; }
-sum() { (cd "$p" && find . -type f -exec cksum {} + | sort); }
+sum() { (cd "$p" && find src include -type f -exec cksum {} + | sort); }
 promote() {
     "$here/ccoup" promote "$p" "$1" "$2" -DLEVEL=3 > "$work/out" 2> "$work/err" ||
         fail "promote $1 $2: $(cat "$work/err")"

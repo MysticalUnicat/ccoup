@@ -71,7 +71,7 @@ static int ccoup_new_project(const char *dir, const char *mountpoint) {
     rc = ccoup_write_new(real, "Makefile", makefile, name);
   }
   if (!rc) {
-    rc = ccoup_write_new(real, ".gitignore", "/~\n", name);
+    rc = ccoup_write_new(real, ".gitignore", "/~\n/.ccoup-cache.db*\n", name);
   }
   if (!rc) {
     what = mountpoint;

@@ -65,6 +65,11 @@ static int ccoup_fuse_getattr(const char *path, struct stat *st, struct fuse_fil
     }
     return rc;
   }
+  if (kind == CCOUP_V_PROJECT) {
+    st->st_mode = S_IFLNK | 0777;
+    st->st_nlink = 1;
+    return 0;
+  }
   st->st_mode = S_IFDIR | 0555;
   st->st_nlink = 2;
   if (kind == CCOUP_V_FAILED_VIEW) {

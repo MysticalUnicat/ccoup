@@ -16,9 +16,9 @@ get() { cat "$v/$1.c" > "$work/$1.${2:-c}"; }        # get <prefix> [<copy>]
 put() { cat "$work/$1.${2:-c}" > "$v/$1.c"; }
 id() { sed -n '1s/.*view \([0-9a-f]*\):.*/\1/p' "$work/$1.${2:-c}"; }
 bad() { # bad <prefix> <text in the reason> [<copy>]
-    before=$(cd "$p" && find . -type f -exec cksum {} + | sort)
+    before=$(cd "$p" && find src include -type f -exec cksum {} + | sort)
     ( put "$1" "${3:-c}" ) 2>/dev/null && fail "saved although: $2"
-    [ "$before" = "$(cd "$p" && find . -type f -exec cksum {} + | sort)" ] ||
+    [ "$before" = "$(cd "$p" && find src include -type f -exec cksum {} + | sort)" ] ||
         fail "files changed although: $2"
     i=$(id "$1" "${3:-c}")
     if [ -z "$i" ]; then # the failed save has an id of its own

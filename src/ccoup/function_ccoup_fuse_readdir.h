@@ -33,7 +33,7 @@ static int ccoup_fuse_readdir(const char *path, void *dbuf, fuse_fill_dir_t fill
   (void)flags;
   char name[NAME_MAX + 1];
   enum ccoup_vkind kind = ccoup_virtual_kind(path, name, sizeof name);
-  if (kind == CCOUP_V_VIEW || kind == CCOUP_V_FAILED_FILE) {
+  if (kind == CCOUP_V_VIEW || kind == CCOUP_V_FAILED_FILE || kind == CCOUP_V_PROJECT) {
     return -ENOTDIR;
   }
   if (kind == CCOUP_V_NONE && ccoup_is_virtual(path)) {
@@ -88,6 +88,9 @@ static int ccoup_fuse_readdir(const char *path, void *dbuf, fuse_fill_dir_t fill
   }
   struct dirent *e;
   while ((e = readdir(d))) {
+    if (strcmp(path, "/") == 0 && strncmp(e->d_name, ".ccoup-cache.db", 15) == 0) {
+      continue;
+    }
     for (size_t i = 0; i < n; i++) {
       if (strcmp(e->d_name, extra[i]) == 0) {
         extra[i][0] = '\0'; /* it is there already */

@@ -5,6 +5,7 @@
 #include <time.h>
 #include "ccoup/global_ccoup_last_change.h"
 #include "ccoup/struct_ccoup_entry.h"
+#include "function_ccoup_is_header_found.h"
 #include "function_ccoup_seconds.h"
 static int ccoup_is_current(const struct ccoup_entry *e) {
   struct timespec now;
@@ -12,6 +13,12 @@ static int ccoup_is_current(const struct ccoup_entry *e) {
   for (size_t i = 0; i < e->n_deps; i++) {
     const struct stat *a = &e->deps[i].st;
     struct stat b;
+    if (a->st_ino == 0 && e->is_loaded) {
+      if (ccoup_is_header_found(e->file, e->deps[i].path)) {
+        return 0;
+      }
+      continue;
+    }
     if (a->st_ino == 0) { /* a missing header: look again now and then */
       if (ccoup_seconds(e->parsed, ccoup_last_change) >= 0 || ccoup_seconds(e->parsed, now) > 2 ||
           ccoup_seconds(e->parsed, now) < 0) {

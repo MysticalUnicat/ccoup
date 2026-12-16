@@ -21,6 +21,9 @@ static int ccoup_fuse_open(const char *path, struct fuse_file_info *fi) {
   if (kind == CCOUP_V_NONE && !ccoup_is_virtual(path)) {
     return ccoup_open_real(openat(ccoup_root_fd, ccoup_rel(path), fi->flags & ~O_CREAT), fi);
   }
+  if (kind == CCOUP_V_PROJECT) {
+    return -ELOOP;
+  }
   if (kind != CCOUP_V_VIEW && kind != CCOUP_V_FAILED_FILE) {
     return kind == CCOUP_V_NONE ? -ENOENT : -EISDIR;
   }

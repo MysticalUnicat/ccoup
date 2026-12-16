@@ -15,5 +15,5 @@ static void ccoup_clear(struct ccoup_entry *e) {
     free(e->deps[i].path);
   }
   e->n_decls = e->n_uses = e->n_deps = 0;
-  e->out_of_memory = 0;
+  e->out_of_memory = e->is_loaded = 0;
 }

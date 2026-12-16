@@ -25,10 +25,10 @@ make -s -C "$m" >/dev/null && [ "$(mnt/soup)" = hi ] || fail "build after a chan
 fusermount3 -u "$m"
 
 # Nothing that exists is touched.
-before=$(find soup -type f -exec cksum {} + | sort)
+before=$(find soup -type f ! -name '.ccoup-cache.db*' -exec cksum {} + | sort)
 "$ccoup" new soup mnt 2> err && fail "project made twice"
 grep -q 'soup: Directory not empty' err || fail "message: $(cat err)"
-[ "$before" = "$(find soup -type f -exec cksum {} + | sort)" ] || fail "project changed"
+[ "$before" = "$(find soup -type f ! -name '.ccoup-cache.db*' -exec cksum {} + | sort)" ] || fail "project changed"
 mkdir hidden && touch hidden/.git
 "$ccoup" new hidden mnt 2>/dev/null && fail "directory with a hidden file"
 "$ccoup" new err mnt 2>/dev/null && fail "file as a project"

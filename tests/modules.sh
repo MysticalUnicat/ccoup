@@ -11,9 +11,9 @@ markers() { sed -n '2,$ s/^\/\/ ccoup //p' "$m/$1.c"; }
 check() { markers "$1" > "$work/got"; printf '%s\n' "$2" | diff -u - "$work/got" || fail "$1"; }
 save() { cat "$work/v.c" > "$m/$1.c" || fail "save $1"; }
 refuse() { # refuse <view> <text of the reason>
-    before=$(find "$p" -type f -exec cksum {} + | sort)
+    before=$(find "$p/src" "$p/include" -type f -exec cksum {} + | sort)
     ( cat "$work/v.c" > "$m/$1.c" ) 2>/dev/null && fail "saved although: $2"
-    [ "$before" = "$(find "$p" -type f -exec cksum {} + | sort)" ] || fail "files changed: $2"
+    [ "$before" = "$(find "$p/src" "$p/include" -type f -exec cksum {} + | sort)" ] || fail "files changed: $2"
     i=$(sed -n '1s/.*view \([0-9a-f]*\):.*/\1/p' "$work/v.c")
     grep -qF -- "$2" "$m/query/failed/$i/reason" || fail "wrong reason, not: $2"
 }

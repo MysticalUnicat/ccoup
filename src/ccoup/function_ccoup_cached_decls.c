@@ -17,6 +17,8 @@
 #include "function_ccoup_cache_entry.h"
 #include "function_ccoup_clear.h"
 #include "function_ccoup_is_current.h"
+#include "function_ccoup_load_entry.h"
+#include "function_ccoup_store_entry.h"
 int ccoup_cached_decls(const char *project, const char *file, ccoup_parsed_decl_fn *fn, void *arg) {
   int rc;
   pthread_mutex_lock(&ccoup_decl_cache_lock);
@@ -24,6 +26,9 @@ int ccoup_cached_decls(const char *project, const char *file, ccoup_parsed_decl_
   if (!e) {
     pthread_mutex_unlock(&ccoup_decl_cache_lock);
     return -ENOMEM;
+  }
+  if (!e->n_deps) {
+    ccoup_load_entry(e, "decls", project);
   }
   if (!ccoup_is_current(e)) {
     ccoup_clear(e);
@@ -37,6 +42,9 @@ int ccoup_cached_decls(const char *project, const char *file, ccoup_parsed_decl_
       .n_defines = ccoup_n_project_defines,
     };
     e->result = ccoup_parse_file(project, file, &options);
+    if (!e->out_of_memory) {
+      ccoup_store_entry(e, "decls", project);
+    }
   }
   rc = e->result;
   if (e->out_of_memory) {

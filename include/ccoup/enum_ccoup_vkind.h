@@ -3,6 +3,7 @@
 enum ccoup_vkind {
   CCOUP_V_NONE,
   CCOUP_V_QUERY,       /* /query */
+  CCOUP_V_PROJECT,     /* /query/.ccoup, a link that says which project this is */
   CCOUP_V_QUERY_TYPE,  /* /query/<type> */
   CCOUP_V_VIEW,        /* /query/<type>/<name>.c, /src/<module>.c or /src.c */
   CCOUP_V_FAILED,      /* /query/failed */

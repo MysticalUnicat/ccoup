@@ -4,7 +4,7 @@ A FUSE filesystem for C projects that keep one declaration per file. You read an
 edit the code through views that collect the declarations you ask for, and Ccoup
 keeps the files, headers and `#include` lines in order.
 
-    make                                      # needs libfuse3-dev
+    make                                      # needs libfuse3-dev, libsqlite3-dev
     ./ccoup new <project> <mountpoint>        # make a project and mount it
     ./ccoup <project> <mountpoint> [-D...]    # mount a project
     fusermount3 -u <mountpoint>
@@ -64,11 +64,17 @@ Editors have to write to the file itself, as Vim and nano do. For Kakoune, sourc
 
 ## Other commands
 
+    ./ccoup query <project> depends_on <name>           # print a view
+    ./ccoup query <project> src                         # or prefix, with_dep, module …
     ./ccoup promote <project>                           # unmanaged code that can be managed
     ./ccoup promote <project> <type> <name> [<module>]  # move it to a module
     ./ccoup decls <project> <file>                      # what a file declares
     ./ccoup deps <project> <file>                       # what it uses
     ./ccoup includes <project> <file>                   # the #include lines it needs
+
+`query` asks the mounted project if there is one, and its output can be saved there.
+Otherwise it uses `.ccoup-cache.db`, where Ccoup keeps what it found in files. That can be
+deleted at any time, and should not be committed.
 
 All take `-D<name>[=<value>]` for the macros a project is compiled with. Headers of
 other libraries have to be included by hand, and are kept.
