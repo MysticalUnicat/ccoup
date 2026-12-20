@@ -203,6 +203,18 @@ new src/demo/function_say_hello.c
 changed src/demo/function_main.c
 changed src/unmanaged/hello.c' | diff - "$work/out" || fail "output next to a broken file"
 [ ! -s "$work/err" ] || fail "message next to a broken file"
+
+# Headers are also looked for in the current directory.
+p=$work/cwd
+cp -r "$here/example/demo" "$p"
+printf '#include "include/demo/struct_vec.h"\nint cw_f(struct vec *v) { return (int)v->len; }\n' > "$p/src/unmanaged/cw.c"
+(cd "$p" && "$here/ccoup" promote .) > "$work/out" 2> "$work/err" || fail "list from the project"
+echo 'function say_hello src/unmanaged/hello.c:3' | diff - "$work/out" || fail "list from the project"
+echo '1 of 2 unmanaged declarations can be promoted' | diff - "$work/err" || fail "count from the project"
+(cd "$p" && "$here/ccoup" promote . function cw_f) > "$work/out" 2> "$work/err" && fail "cw_f promoted"
+[ ! -s "$work/out" ] || fail "output for cw_f"
+echo 'cannot promote function cw_f: it uses vec, and Ccoup does not know what to include for that' |
+    diff - "$work/err" || fail "reason for cw_f"
 for args in "$p function" "$p function half x" "$p half" ""; do
     "$here/ccoup" promote $args 2>/dev/null && fail "wrong usage accepted: $args"
 done

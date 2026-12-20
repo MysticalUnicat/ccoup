@@ -7,9 +7,17 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 c=$here/ccoup base=$work/base
 m= n=0 mode=none status=0
+given= # the path that is given to "save", if it is not $p
 export TMPDIR="$work/tmp"
 mkdir "$TMPDIR"
-trap '[ -z "$m" ] || fusermount3 -u "$m" 2>/dev/null || :; rm -rf "$work"' EXIT
+clean_up() { # nothing may be left that blocks, or that rm could walk into
+    if [ -n "$m" ]; then
+        fusermount3 -u "$m" 2>/dev/null || { pkill -KILL -f "^$c $work/"; fusermount3 -uz "$m" 2>/dev/null; } || :
+    fi
+    rm -rf --one-file-system "$work"
+}
+trap clean_up EXIT
+trap 'exit 1' HUP INT TERM
 fail() {
     echo "FAIL ($mode): $*"
     [ ! -s "$work/err" ] || { echo "stderr:"; head -n 20 "$work/err"; }
@@ -65,7 +73,12 @@ mount_it() {
 unmount() {
     [ -n "$m" ] || return 0
     fusermount3 -u "$m" || fail "unmount"
-    while pgrep -f "$c $p $m" > /dev/null; do sleep 0.1; done
+    tries=0
+    while pgrep -f "^$c [^ ]* $m" > /dev/null; do
+        tries=$((tries + 1))
+        [ $tries -lt 300 ] || { pkill -KILL -f "^$c [^ ]* $m"; fail "still running after it was unmounted"; }
+        sleep 0.1
+    done
     m=
 }
 start() { # a new copy, mounted if this is the round with a mount
@@ -82,13 +95,13 @@ same() { # same <what>: the project is as keep() found it
     for d in src include; do
         diff -r "$work/before/$d" "$p/$d" > "$work/diff" || { cat "$work/diff"; fail "$1: files changed"; }
     done
-    [ -z "$(find "$p" -xdev -name '*.ccoup-new')" ] || fail "$1: temporary files left"
+    [ -z "$(find "$p/" -xdev -name '*.ccoup-new')" ] || fail "$1: temporary files left"
 }
 save() { # save [<word>...]: without words, the file v.c
     keep
     [ $# -gt 0 ] || set -- "$work/v.c"
     status=0
-    timeout 60 "$c" save "$p" "$@" > "$work/out" 2> "$work/err" < /dev/null || status=$?
+    timeout 60 "$c" save "${given:-$p}" "$@" > "$work/out" 2> "$work/err" < /dev/null || status=$?
 }
 save_stdin() {
     keep
@@ -428,8 +441,7 @@ changed src/unmanaged/num.c'
     done
 
     # They can include a managed header by a relative path. It is checked as the save leaves it.
-    through() { # through <header> <typedef> <body>: a project whose num.c gets num_t through that header
-        start
+    num_files() { # num_files <header> <typedef> <body>: num.c gets num_t through that header
         mkdir -p "$p/$(dirname $1)"
         { printf '// ccoup\n#pragma once\n'; echo 'typedef int cnt_t;'; } > "$p/include/demo/typedef_cnt_t.h"
         { printf '// ccoup\n#pragma once\n'
@@ -437,26 +449,74 @@ changed src/unmanaged/num.c'
           echo "$2"; } > "$p/include/demo/typedef_num_t.h"
         echo "#include \"$(dirname $1 | sed 's/[^/]*/../g')/include/demo/typedef_num_t.h\"" > "$p/$1"
         printf '#include "../../%s"\nint um_num(num_t n) %s\n' "$1" "$3" > "$p/src/unmanaged/num.c"
+    }
+    through() { # the same in a new project, and its view
+        start
+        num_files "$@"
         q depends_on num_t
         grep -q '^int um_num' "$work/v.c" || fail "the test needs code that includes $1"
     }
+    e_cnt() { edit 's/^typedef int num_t;/typedef cnt_t num_t;/; s/{ return n; }/{ cnt_t c = n; return c; }/'; }
+    e_no_cnt() { edit 's/^typedef cnt_t num_t;/typedef int num_t;/; s/cnt_t c = n;/cnt_t c = n + 1;/'; }
+    e_amount() { edit 's/\bnum_t\b/amount_t/g'; }
+    renamed() { # renamed <what>: num_t, with one error line about its old header
+        saved "$1"
+        grep -qx 'new include/demo/typedef_amount_t.h' "$work/out" || fail "$1: not renamed"
+        grep -q '(amount_t n)' "$p/src/unmanaged/num.c" || fail "$1: user not changed"
+        grep '^error ' "$work/out" > "$work/a" || fail "$1: missing header not told"
+        [ "$(wc -l < "$work/a")" -eq 1 ] || fail "$1: other errors"
+        grep '^error [^ ]*: line [0-9]*: ' "$work/a" | grep 'demo/typedef_num_t.h' | grep -q 'check' ||
+            fail "$1: wrong error for a missing header"
+    }
     for h in extra/z.h extra/deep/z.h; do
         through $h 'typedef int num_t;' '{ return n; }'
-        edit 's/^typedef int num_t;/typedef cnt_t num_t;/; s/{ return n; }/{ cnt_t c = n; return c; }/'
+        e_cnt
         save; report "code that needs a managed change through $h" 'changed include/demo/typedef_num_t.h
 changed src/unmanaged/num.c'
         through $h 'typedef cnt_t num_t;' '{ cnt_t c = n; return c; }'
-        edit 's/^typedef cnt_t num_t;/typedef int num_t;/; s/cnt_t c = n;/cnt_t c = n + 1;/'
+        e_no_cnt
         save; refused_quietly "code that a managed change breaks through $h" 'unmanaged function num.c:2-num.c:2: line 2: .'
         through $h 'typedef int num_t;' '{ return n; }'
-        edit 's/\bnum_t\b/amount_t/g'
-        save; saved "managed typedef renamed that $h includes"
-        grep -qx 'new include/demo/typedef_amount_t.h' "$work/out" || fail "managed typedef that $h includes: not renamed"
-        grep -q 'um_num(amount_t n)' "$p/src/unmanaged/num.c" || fail "managed typedef that $h includes: user not changed"
-        grep '^error ' "$work/out" > "$work/a" || fail "missing header in $h not told"
-        [ "$(wc -l < "$work/a")" -eq 1 ] || fail "missing header in $h: other errors"
-        grep '^error [^ ]*: line [0-9]*: ' "$work/a" | grep 'demo/typedef_num_t.h' | grep -q 'check' ||
-            fail "missing header in $h: wrong error"
+        e_amount
+        save; renamed "managed typedef renamed that $h includes"
+    done
+
+    # Or by its absolute path, in the file itself or in a header elsewhere.
+    absolute() { # absolute <file with that #include> <typedef> <body>
+        start
+        num_files extra/z.h "$2" "$3"
+        mkdir -p "$p/extra"
+        if [ $1 = num.c ]; then edit "1s,.*,#include \"$p/include/demo/typedef_num_t.h\"," "$p/src/unmanaged/num.c"
+        else echo "#include \"$p/include/demo/typedef_num_t.h\"" > "$p/extra/z.h"; fi
+        edit 's/um_num/num_use/' "$p/src/unmanaged/num.c"
+        q prefix num_
+        grep -q '^int num_use' "$work/v.c" && grep -q '^typedef .* num_t;' "$work/v.c" || fail "the test needs both in the view"
+    }
+    for h in num.c z.h; do
+        absolute $h 'typedef int num_t;' '{ return n; }'
+        e_cnt
+        save; report "code that needs a managed change by an absolute path in $h" 'changed include/demo/typedef_num_t.h
+changed src/unmanaged/num.c'
+        absolute $h 'typedef cnt_t num_t;' '{ cnt_t c = n; return c; }'
+        e_no_cnt
+        save; refused_quietly "code that a managed change breaks by an absolute path in $h" \
+            'unmanaged function num.c:2-num.c:2: line 2: .'
+    done
+
+    # The old header must not be found through the directory that "save" runs in. The first
+    # path would be found from include, the second from each of them.
+    for h in demo/typedef_num_t.h ../include/demo/typedef_num_t.h; do
+        for d in src include extra; do
+            start
+            num_files extra/z.h 'typedef int num_t;' '{ return n; }'
+            edit "1s,.*,#include \"$h\"," "$p/src/unmanaged/num.c"
+            q depends_on num_t
+            grep -q '^int um_num' "$work/v.c" || fail "the test needs code that includes $h"
+            e_amount
+            keep; status=0
+            (cd "$p/$d" && timeout 60 "$c" save .. "$work/v.c") > "$work/out" 2> "$work/err" || status=$?
+            renamed "typedef renamed from $d that is included as $h"
+        done
     done
 
     # A file has changed since. What is printed then can be saved.
@@ -645,7 +705,7 @@ echo 'changed src/demo/function_vec_push.c' | diff - "$r" || fail "report after 
 
 # Writing a syntax error to the mount is refused too.
 write_error() { # write_error <view>: write v.c, and print the name of the error
-    python3 -I -c 'import errno, os, sys
+    timeout 60 python3 -I -c 'import errno, os, sys
 data = open(sys.argv[1], "rb").read()
 f = os.open(sys.argv[2], os.O_WRONLY | os.O_TRUNC)
 try:
@@ -684,7 +744,7 @@ mkdir "$m"
 "$c" "$p" "$m" || fail "mount inside the project"
 inside() { # inside <what>: save, and if that hangs, end the mount, as it would block the rest
     save
-    [ $status -ne 124 ] || { pkill -KILL -f "$c $p $m" || :; fail "$1: it hangs"; }
+    [ $status -ne 124 ] || fail "$1: it hangs"
 }
 q depends_on um_twice; cp "$work/v.c" "$work/one"
 edit 's/x \* 2/x * /'
@@ -692,6 +752,58 @@ inside "syntax error, mounted inside"
 refused_quietly "syntax error, mounted inside" 'unmanaged function um.c:6-um.c:6: line 6: .'
 cp "$work/one" "$work/v.c"; e_um
 inside "mounted inside"; report "mounted inside" 'changed src/unmanaged/um.c'
+
+# Or over itself, or over a directory above it, which hides its path. The files are read
+# and checked through a directory that was opened before.
+for over in demo par up; do
+    unmount
+    n=$((n + 1))
+    mkdir -p "$work/$n/up/par"
+    p=$work/$n/up/par/demo
+    cp -r "$base" "$p"
+    num_files extra/z.h 'typedef int num_t;' '{ return n; }'
+    case $over in demo) m=$p ;; par) m=$work/$n/up/par ;; up) m=$work/$n/up ;; esac
+    what="mounted over $over"
+    : > "$work/err"; : > "$work/out" # what "fail" shows
+    exec 9< "$p"
+    timeout 60 "$c" "$p" "$m" 9<&- || fail "$what"
+    p=/proc/$$/fd/9 given=$m
+    look() { timeout 60 cat "$m/query/$1.c" > "$work/v.c" || fail "$what: no view $1"; }
+    [ -f "$p/src/unmanaged/um.c" ] && [ ! -e "$p/query" ] || fail "the test needs the project itself"
+
+    # By writing to the mount.
+    look depends_on/um_twice; cp "$work/v.c" "$work/one"
+    edit 's/x \* 2/x * /'; keep
+    [ "$(write_error depends_on/um_twice)" = EINVAL ] || fail "$what: syntax error written: not EINVAL"
+    same "$what: syntax error written"
+    timeout 60 cat "$m/query/failed/$(id "$work/v.c")/reason" > "$work/err" || fail "$what: no reason"
+    grep -q 'unmanaged function um.c:6-um.c:6: line 6: .' "$work/err" || fail "$what: wrong reason"
+    : > "$work/err"
+    cp "$work/one" "$work/v.c"; e_um
+    [ "$(write_error depends_on/um_twice)" = none ] || fail "$what: repaired view not written"
+    [ "$(changes)" = 'changed src/unmanaged/um.c' ] || fail "$what: repaired view: $(changes)"
+    grep -q 'x + x' "$p/src/unmanaged/um.c" || fail "$what: repaired view not saved"
+
+    # With the command, which finds the project through the mount.
+    look depends_on/um_twice; cp "$work/v.c" "$work/one"
+    edit 's/x + x/x + /'
+    inside "$what"; refused_quietly "$what: syntax error" 'unmanaged function um.c:6-um.c:6: line 6: .'
+    cp "$work/one" "$work/v.c"; edit 's/x + x/x + nope/'
+    inside "$what"; um_error "$what: undeclared name" 6 nope
+    edit 's/x + nope/x * 4/'
+    inside "$what"; report "$what: repaired" 'changed src/unmanaged/um.c'
+
+    # With other changes of the same save, and a header elsewhere in the project.
+    look depends_on/num_t; e_cnt
+    inside "$what"; report "$what: code that needs a managed change" 'changed include/demo/typedef_num_t.h
+changed src/unmanaged/num.c'
+    look depends_on/num_t; e_no_cnt
+    inside "$what"; refused_quietly "$what: code that a managed change breaks" 'unmanaged function num.c:2-num.c:2: line 2: .'
+    [ -z "$(ls -A "$TMPDIR")" ] || fail "$what: temporary files left: $(ls -A "$TMPDIR")"
+    unmount
+    exec 9<&-
+    given=
+done
 
 # Files that are made in the mount meanwhile are not lost. Many are made during each save,
 # and removed between them.
