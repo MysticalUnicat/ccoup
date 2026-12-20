@@ -48,7 +48,7 @@
  *   /query/module/<module>.c     everything in a module, also /src/<module>.c
  *   /query/src.c                 everything managed, also /src.c
  *   /query/failed/<id>/          what could not be saved, and why
- *   /query/saved/<id>/report     which files the last save of a view changed
+ *   /query/saved/<id>/report     what the last save of a view changed, and errors
  *
  * "ccoup query" prints the same views: "prefix <prefix>", "depends_on <name>" and so
  * on, "module <module>", or "src". "ccoup save" saves them, with or without a mount. What

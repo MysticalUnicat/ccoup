@@ -106,7 +106,7 @@ Everything in the project is passed through read/write. Added on top:
     /src/<module>.c              the same as /query/module/<module>.c
     /src.c                       the same as /query/src.c
     /query/failed/<id>/          what could not be saved, and why
-    /query/saved/<id>/report     which files the last save of a view changed
+    /query/saved/<id>/report     what the last save of a view changed, and errors
 
 These are views: declarations from many files, each preceded by
 `// ccoup <module> <type> <name>`, for example `// ccoup demo function vec_push`.
@@ -231,6 +231,9 @@ changed are written, and their `#include` lines are worked out again.
 - Code with errors is saved too, and keeps the `#include` lines it had. The errors
   are in the view the next time it is read, as `// ccoup error` lines, which are
   never saved. Without a mount, only the output of `ccoup save` has them.
+- Errors in unmanaged code are not shown in the view, which may only say `// ccoup
+  unparsed <file>` then. They are in the output of `ccoup save`, and in
+  `/query/saved/<id>/report`.
 
 A save is refused as a whole, and changes nothing, if it makes no sense: two
 definitions below one marker, for example, or a name that is already taken.
@@ -273,6 +276,13 @@ rules. It prints each file that is different afterwards, and the errors in the c
     changed src/demo/function_vec_push.c
     error demo function vec_push: line 6: syntax error on ; (expected '<statement>'):
     error demo function vec_push: line 2: unfinished compound statement
+
+The errors are those in the syntax, and names that nothing declares; types are not checked.
+Line numbers are those in the file. In unmanaged code, only errors that the save made are
+told, below the changed declaration that they are in or come after. If the file had errors of
+the same kind already, none of that kind are: Ccoup cannot tell then which are new, or only
+there because it does not know some header or macro. If it had errors in the syntax, names are
+not checked either.
 
 The status is 0 if the view was saved, also with errors in the code or if there was nothing
 to change. It is 1 if the save was refused, and 2 if the command was called wrongly or the

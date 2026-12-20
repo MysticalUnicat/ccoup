@@ -38,7 +38,7 @@ The mount shows the project itself, plus:
     /query/related_to/<name>.c   all of those
     /query/module/<module>.c     a whole module, also /src/<module>.c
     /query/src.c                 all modules, also /src.c
-    /query/saved/<id>/report     which files the last save of a view changed
+    /query/saved/<id>/report     what the last save of a view changed, and errors
 
 Each declaration follows a line that says what it is:
 
@@ -55,10 +55,11 @@ Edit a view and save it to change the code:
 - **Remove** one by deleting it from its own `depends_on` view. Anything else that is
   missing from a view is left alone.
 
-Code with errors is saved, and the errors are shown in the view. (Without a mount, only
-`ccoup save` tells them.) A save that makes no sense, or whose files have changed since the
-view was read, is refused as a whole. `/query/failed/<id>/` then has the `reason`, and
-`base.c`, `yours.c` and `current.c` for a three-way merge.
+Code with errors is saved, and the errors are shown in the view. (Those in unmanaged code,
+and all of them without a mount, are only told by `ccoup save`.) A save that makes no sense,
+or whose files have changed since the view was read, is refused as a whole.
+`/query/failed/<id>/` then has the `reason`, and `base.c`, `yours.c` and `current.c` for a
+three-way merge.
 
 Editors have to write to the file itself, as Vim and nano do. For Kakoune, source
 `tools/ccoup.kak`: it shows refused saves and adds `:ccoup-merge`.
