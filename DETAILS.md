@@ -278,11 +278,18 @@ rules. It prints each file that is different afterwards, and the errors in the c
     error demo function vec_push: line 2: unfinished compound statement
 
 The errors are those in the syntax, and names that nothing declares; types are not checked.
-Line numbers are those in the file. In unmanaged code, only errors that the save made are
-told, below the changed declaration that they are in or come after. If the file had errors of
-the same kind already, none of that kind are: Ccoup cannot tell then which are new, or only
-there because it does not know some header or macro. If it had errors in the syntax, names are
-not checked either.
+Line numbers are those in the file. In unmanaged code:
+
+- Errors in the declarations that the save changed are told, also if they were there before.
+  Those in other code are not. Only a syntax error that comes from a changed declaration but
+  shows further down, like a missing `}`, is told as one of that declaration. Other code that
+  uses something that was removed or renamed is not checked.
+- A name that Ccoup cannot know, such as a macro from the `Makefile` that is not given with
+  `-D`, is told every time that code which uses it is changed.
+- Names are only told if there is no syntax error anywhere in the file or its headers, as the
+  parser gives none then. So repair the syntax first.
+- If the file or its headers `#include` something that Ccoup cannot find, nothing is told:
+  the rest is not parsed then.
 
 The status is 0 if the view was saved, also with errors in the code or if there was nothing
 to change. It is 1 if the save was refused, and 2 if the command was called wrongly or the

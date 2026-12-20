@@ -22,7 +22,6 @@
 #include "function_ccoup_free_change_list.h"
 #include "function_ccoup_is_gone.h"
 #include "function_ccoup_move_view.h"
-#include "function_ccoup_note_checks.h"
 #include "function_ccoup_note_files.h"
 #include "function_ccoup_plan_managed.h"
 #include "function_ccoup_plan_unmanaged.h"
@@ -99,7 +98,6 @@ static int ccoup_save_edits(struct ccoup_view *v, const char *text, size_t len, 
     rc = ccoup_note_files(&before, &plan);
   }
   if (!rc) {
-    ccoup_note_checks(v, unmanaged, n_unmanaged);
     rc = ccoup_apply_changes(&plan);
   }
   for (size_t i = 0; !rc && i < n_managed; i++) {

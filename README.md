@@ -83,7 +83,8 @@ Editors have to write to the file itself, as Vim and nano do. For Kakoune, sourc
 `save` prints the files that changed and the errors in the code, or why it was refused. If
 the files have changed since the view was printed, it prints the view as it is now. Without
 a mount, the view has to be printed again after every save that changes it. One printed
-before mounting cannot be saved in the mount.
+before mounting cannot be saved in the mount. Not every error in unmanaged code can be told,
+see [DETAILS.md](DETAILS.md#from-the-command-line).
 
 Without a mount, they use `.ccoup-cache.db`, where Ccoup keeps what it found in files. That can
 be deleted at any time, and should not be committed.

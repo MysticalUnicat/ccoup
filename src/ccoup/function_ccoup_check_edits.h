@@ -4,39 +4,41 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "ccoup/enum_ccoup_checks.h"
 #include "ccoup/struct_ccoup_buf.h"
 #include "ccoup/struct_ccoup_edit.h"
 #include "ccoup/struct_ccoup_view.h"
 #include "ccoup/struct_ccoup_view_block.h"
+#include "function_ccoup_blank_lines.h"
 #include "function_ccoup_buf_add.h"
+#include "function_ccoup_buf_str.h"
+#include "function_ccoup_file_text.h"
 #include "function_ccoup_find_block.h"
-#include "function_ccoup_find_errors.h"
-#include "function_ccoup_set_checks.h"
-/* Find the errors that edits of unmanaged code have made, now that they are saved and v is
- * up to date. errors gets those of each edit. The edits are sorted by file, then from the
- * last line to the first. */
-static void ccoup_check_edits(struct ccoup_view *v, const struct ccoup_edit *edits, size_t n,
+#include "function_ccoup_has_line.h"
+#include "function_ccoup_syntax_errors.h"
+#include "function_ccoup_undeclared_names.h"
+/* Find the errors in unmanaged code that was changed, now that it is saved and v is up to
+ * date. errors gets those of each edit. The edits are sorted by file, then from the last
+ * line to the first. */
+static void ccoup_check_edits(const struct ccoup_view *v, const struct ccoup_edit *edits, size_t n,
                               struct ccoup_buf *errors) {
   for (size_t i = 0, next; i < n; i = next) {
     /* Not edits[i].old: the blocks may have moved. */
-    const struct ccoup_view_block *b = ccoup_find_block(v, edits[i].marker);
-    const char *path = b->path;
-    enum ccoup_checks checks = b->checks;
-    struct ccoup_buf found = {0};
-    if (checks >= CCOUP_CHECK_SYNTAX) {
-      ccoup_find_errors(&found, path, 0);
-    }
-    int in_names = !found.len && checks == CCOUP_CHECK_NAMES;
-    if (in_names) {
-      ccoup_find_errors(&found, path, 1);
-    }
-    /* It may be there for the compiler, and nothing after it was parsed. */
-    if (found.len && strstr(found.data, ": error in opening file ")) {
-      found.len = 0;
-    }
+    const char *path = ccoup_find_block(v, edits[i].marker)->path;
     for (next = i; next < n && strcmp(ccoup_find_block(v, edits[next].marker)->path, path) == 0; next++)
       ;
+    char *text = NULL, *others = NULL; /* the file, and what it is without the changed code */
+    struct ccoup_buf names = {0}, found = {0}, old = {0};
+    if (ccoup_file_text(&text, path) == 0 && text && ccoup_undeclared_names(&names, path, text) == 1) {
+      ccoup_syntax_errors(&found, path, text);
+    }
+    /* After a syntax error in a function, the parser knows no names. */
+    int in_names = !found.len;
+    if (in_names && names.len) {
+      ccoup_buf_str(&found, names.data);
+    }
+    if (found.len && strstr(found.data, ": error in opening file ")) {
+      found.len = 0; /* nothing after that was parsed, and the compiler may have the file */
+    }
     for (const char *s = found.len ? found.data : "", *end; *s; s = end) {
       int line;
       end = s + strcspn(s, "\n");
@@ -48,15 +50,27 @@ static void ccoup_check_edits(struct ccoup_view *v, const struct ccoup_edit *edi
       while (j + 1 < next && ccoup_find_block(v, edits[j].marker)->first > line) {
         j++;
       }
-      b = ccoup_find_block(v, edits[j].marker);
-      /* What is wrong with the syntax can show further down. */
-      if (!in_names || (b->first <= line && line <= b->last)) {
+      const struct ccoup_view_block *b = ccoup_find_block(v, edits[j].marker);
+      int is_told = b->first <= line && line <= b->last;
+      if (!in_names && !is_told) {
+        /* It can come from changed code further up, if it is not there without that. */
+        if (!others && (others = strdup(text))) {
+          for (size_t k = i; k < next; k++) {
+            const struct ccoup_view_block *o = ccoup_find_block(v, edits[k].marker);
+            ccoup_blank_lines(others, o->first, o->last);
+          }
+          ccoup_syntax_errors(&old, path, others);
+        }
+        is_told = others && !ccoup_has_line(&old, s);
+      }
+      if (is_told && !ccoup_has_line(&errors[j], s)) {
         ccoup_buf_add(&errors[j], s, (size_t)(end - s));
       }
     }
-    if (!found.len) {
-      ccoup_set_checks(v, path, CCOUP_CHECK_UNKNOWN);
-    }
+    free(text);
+    free(others);
+    free(names.data);
     free(found.data);
+    free(old.data);
   }
 }
