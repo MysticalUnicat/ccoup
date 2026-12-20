@@ -1,49 +1,62 @@
 Verdict: incomplete
-Commit: cdccaf858e0c077c480b1464fbb8e359b44504e9
+Commit: 49ab8410231ec9cfe8eb49b8e0e873beed9e0844
 
-Criteria: (Tests are in /home/unicat/ccoup/.claude/worktrees/command-save/tests/. The worktree is clean and HEAD is as given. In a fresh clone, `make test` passed with status 0 and no compiler warnings. No file under `tests/` changed between 71e1e9d and HEAD. "Both modes" means `save.sh` runs the case without a mount and with one.)
+Criteria: (Test names are from /home/unicat/ccoup/.claude/worktrees/command-save/tests/save.sh unless another file is named. The worktree is clean and HEAD is as given. In a fresh clone `make test` passed at the first try, with status 0 and no warnings; the `fusermount3` failure in options.sh did not occur. `save.sh` also passed with an address/undefined-behaviour sanitizer build, with no reports; leak checking was off.)
 
-Assertions that 71e1e9d removed or replaced. Each contradicts the proposal as it is now:
-- `run.sh`, `bad.c` shown with 2 declarations: contradicts 14.
+Tests since 71e1e9d: only `tests/save.sh` changed, in 4f8024b. It adds cases. The one changed line is `find -xdev` in `same()`, so that it does not walk into a mount. Nothing is weaker.
+
+Assertions that 71e1e9d removed (compared with 400b7af), each contradicting the proposal as it is now:
+- `run.sh`, declarations of `bad.c` shown: contradicts 14.
 - `save.sh`, unmanaged syntax errors saved with an `error` line, also next to an old one and over several saves in a mount: contradicts 15.
-- `save.sh`, a view that shows code from a file with a syntax error: contradicts 14.
-- The case "right and wrong" is kept, with an undeclared name instead of a syntax error.
+- `save.sh`, code shown from a file with a syntax error, and correct code saved next to an old one: contradicts 14.
+- "right and wrong" is kept, with an undeclared name instead of a syntax error.
 
-1. Met. `save.sh`, "Ids of views": from the cache, after `touch`, without the cache. Also `cache.sh`, first lines.
-2. Met. `save.sh`: "same id after a change", "same id for another query", "same id with other -D options", "a header added a declaration".
-3. Met. `save.sh`: the 13 `scenario` calls compare whole `src` and `include` with a save by writing to a mount.
-4. Met. `save.sh`: `report` and `saved`, "unchanged view", "changed body", "new declaration", "removed declaration", "bring back".
-5. Met. `save.sh`: "code with an error", "managed code with an undeclared name", "right and wrong", "undeclared name ...", the `nope`/`old` loop. I also tried an edit that adds lines, and the marker and line were right. Case B of the earlier verification is fixed: the syntax error is refused, and after its repair `nope` is told.
-6. Met. `save.sh`: "stale view", "files put back", "stale again", "view printed by a refused save".
-7. Met. `save.sh`: "second save", "second rename", "view from a mount that is gone".
-8. Met. `save.sh`: "two definitions", "text that is not a view", "empty input", the loop of bad queries, "a file that is missing".
-9. Met for 3 to 8. `save.sh`, both modes.
-10. Met. `save.sh`: "view from before mounting" (changed body, and renamed), "forgotten view", "forgotten view with another name".
-11. Met. `save.sh`: "options from the cache"; also `options.sh`.
-12. Met. `query.sh`, `cache.sh` and `paths.sh` check the list; `save.sh` checks that the report can't be written.
-13. Met. `save.sh`: "saves at once", 5 rounds of 8.
-14. Met. `save.sh`: "error before/after/header the code", also from the cache and after a repair; `run.sh`, `bad.c`.
-15. NOT met in the case under Problems: a save that leaves a syntax error in a changed unmanaged file succeeds. Otherwise met. `save.sh`: "syntax error", "syntax error further down", "missing brace", "syntax error next to correct managed code", "syntax error written" (EINVAL), "syntax error repaired".
-16. NOT met in the case under Problems: correct unmanaged code that needs the managed change is refused. Otherwise met. `save.sh`: "typedef removed", "typedef renamed", "managed typedef and code that needs it".
-17. Met if the unmanaged code has the `#include` itself. `save.sh`: "rename with a header included by hand", "renamed again"; `remove.sh`. Not through a header as under Problems.
-18. Met. `promote.sh`, "a broken file". I also ran the binaries of `main` and HEAD on a project with such a file (list, `global bb`, `function say_hello`): same output, status and files.
-19. Met. `save.sh`: "files made during saves", 40 rounds. `ccoup_root_fd` is now set only in `ccoup_open_project`.
-20. Met as far as it is tested. `save.sh`: the loop over `../../x.h`, `../../extra/z.h`, `../../../y.h`. Its headers only have a typedef of their own. If such a header includes a managed header by a relative path, the file is not checked correctly, see Problems.
+1. Met. "Ids of views" (`again`: cache, `touch`, without the cache); `cache.sh`, first lines.
+2. Met. "same id after a change", "same id for another query", "same id with other -D options", "a header added a declaration".
+3. Met. The 13 `scenario` calls compare whole `src` and `include` with a save by writing to a mount.
+4. Met. `saved`/`report`; "unchanged view", "changed body", "new declaration", "removed declaration", "bring back".
+5. Met. "code with an error", "managed code with an undeclared name", "right and wrong", the undeclared-name cases.
+6. Met. "stale view", "files put back", "stale again", "view printed by a refused save".
+7. Met. "second save", "second rename", "view from a mount that is gone".
+8. Met. "two definitions", "text that is not a view", "empty input", the loop of bad queries, "a file that is missing".
+9. NOT met with the mount in problem 1: correct unmanaged code can't be saved there. Otherwise met: the loop over `none` and `mount`.
+10. Met. "view from before mounting" (both edits), "forgotten view", "forgotten view with another name".
+11. Met. "options from the cache"; `options.sh`.
+12. Met. `query.sh`, `cache.sh`, `paths.sh`; "the report can be written" and the two checks after it.
+13. Met. "saves at once", 5 rounds of 8.
+14. Met. "error before/after/header the code", also from the cache and after a repair; `run.sh`, `bad.c`.
+15. NOT met with the mount in problem 1: the repaired or correct view is refused as well. Otherwise met: "syntax error", "syntax error further down", "missing brace", "syntax error written", "syntax error repaired", "code that a managed change breaks through ...".
+16. NOT met for an absolute `#include` (problem 3). Otherwise met: "typedef removed", "typedef renamed", "managed typedef and code that needs it", "code that needs a managed change through ...".
+17. Met. "rename with a header included by hand", "renamed again", "managed typedef renamed that ... includes"; `remove.sh`.
+18. Met for a syntax error. `promote.sh`, "a broken file"; I also ran the binaries of main and HEAD on such a project, and the output was the same. But see problem 2 for other files.
+19. Met. "files made during saves", 40 rounds.
+20. Met. The loop over `../../x.h`, `../../extra/z.h`, `../../../y.h`.
+
+The problem of the last verification is fixed. I tried its three cases (correct code, broken code, rename through `extra/z.h`) in these setups, and all were right:
+- without a mount
+- mounted elsewhere, over the project itself, and inside it
+- with `extra` as a symbolic link that leads out of the project
+- with `../../extra/../include/...`
 
 Problems:
-- **The syntax check can read the old version of a managed header, so correct saves are refused and broken ones are accepted.**
-  - Cause: `ccoup_make_copy` (/home/unicat/ccoup/.claude/worktrees/command-save/src/ccoup/function_ccoup_make_copy.h) makes one symbolic link for each other directory in the project root. In the copy, `extra/z.h` with `#include "../include/demo/typedef_num_t.h"` therefore leads through the link `extra` back to the real project, where the header is still as before the save.
-  - This goes against "with everything else that the save changes, such as a typedef in a managed header", and "the same headers as the file does in the project, other than those that the save removes".
-  - Setup, in a copy of `example/demo`. Each managed header also starts with `// ccoup` and `#pragma once`:
-    - `include/demo/typedef_cnt_t.h`: `typedef int cnt_t;`
-    - `include/demo/typedef_num_t.h`: `typedef int num_t;`
-    - `extra/z.h`: `#include "../include/demo/typedef_num_t.h"`
-    - `src/unmanaged/num.c`: `#include "../../extra/z.h"`, then `int um_num(num_t n) { return n; }`
-  - All three cases below gave the same result without and with a mount:
-    - **Correct code is refused (16).** In the view `depends_on num_t`, change the typedef to `typedef cnt_t num_t;` and the body to `{ cnt_t c = n; return c; }`. Seen: status 1, `unmanaged function num.c:2-num.c:2: line 2: syntax error on identifier`. With the same end result written by hand, `ccoup decls` and `cc` accept the file.
-    - **Broken code is saved (15).** Start from that end result, change the typedef back to `int`, and make any edit to the body that still uses `cnt_t`. Seen: status 0, two `changed` lines, no `error` line. `ccoup decls` then reports a syntax error in `num.c`.
-    - **Renaming `num_t` everywhere is refused**, with a syntax error. By the rule about an `#include` that isn't found, it should be saved with an `error` line.
-  - With `#include "demo/typedef_num_t.h"` in `extra/z.h` instead, the first and the last case work as they should. So only relative paths from a directory outside `src` and `include` are affected.
-  - Possible fix: make real directories with links to their files for the others too, as `ccoup_link_tree` does for `src` and `include`. Directories such as `.git` and `build` could stay links, to keep it fast.
-  - Add tests for the three cases.
-- I found nothing else that has to be fixed, and nothing in the diff that the proposal doesn't ask for. An address/undefined-behaviour sanitizer build showed no reports for these save and rename cases, leaving out lines about the bundled MIR and with leak checking off.
+1. **If the project is mounted over a directory above it, every save of unmanaged code is refused. It works on main.**
+   - To see it: copy `example/demo` to `W/par/demo`, run `ccoup W/par/demo W/par`, read `W/par/query/prefix/say_hello.c`, change `{` to `{ ;` and write it back.
+   - main (bf550a5): saved. HEAD: closing the file fails with ENOENT, and the reason is `cannot make a temporary copy to check unmanaged code in: No such file or directory`. Mounting over the grandparent gives the same. The previous commit of this branch that I tried, cdccaf8, fails too.
+   - Cause: `ccoup_start_check` calls `ccoup_reach(c, c->root)`, which needs a link for each directory on the way to the project. `ccoup_link_dir` (/home/unicat/ccoup/.claude/worktrees/command-save/src/ccoup/function_ccoup_link_dir.h) lists those directories by their path, which is hidden by the mount then, so the next one is missing. The comment in `function_ccoup_original_path.h` says that a project below its own mount is meant to work.
+   - In a scratch copy I let `ccoup_link_dir` always add `next`, also if the directory can be listed. That fixed the parent, but not the grandparent: there, the directory in between can't be opened at all. So directories above the project have to be made also if their originals are not found (ENOENT).
+   - Add a test for both.
+
+2. **The change in `src/unmanaged/mir/c2mir/c2mir.c` (`get_include_fname`) changes other commands, which the proposal doesn't ask for. It says "`promote` doesn't change".**
+   - Headers are no longer found from the current directory, in any command.
+   - Seen from the root of a copy of `example/demo`, with a file `src/unmanaged/cw.c` that has `#include "include/demo/struct_vec.h"` and a function `cw_f`:
+     - `promote .`: main counts "1 of 2 unmanaged declarations", HEAD "1 of 1".
+     - `promote . function cw_f`: the reason was "it uses vec, and Ccoup does not know what to include for that", and is now "src/unmanaged/ does not define it".
+     - `decls` and `deps`: main lists the function and `struct vec`, HEAD prints only "error in opening file".
+   - Either limit this to the check of a save, for example with an option of the parser, or have the user accept it and put it in the proposal. `DETAILS.md` mentions it only for views.
+
+3. **Smaller: a managed header that is included by its absolute path is checked as it was before the save.**
+   - With `#include "/<project>/include/demo/typedef_num_t.h"` in `num.c`, I changed `typedef int num_t;` to `typedef cnt_t num_t;` in the view `prefix num_`, together with code that needs it. The save is refused with a syntax error, against 16 as it is written.
+   - `ccoup_reach_header` only handles paths in the copy, and the parser opens absolute ones directly.
+   - Such an `#include` is unusual. If it is not worth fixing, the proposal and `DETAILS.md` should name it as an exception.
+
+I found nothing else that has to be fixed.
