@@ -82,7 +82,7 @@ same() { # same <what>: the project is as keep() found it
     for d in src include; do
         diff -r "$work/before/$d" "$p/$d" > "$work/diff" || { cat "$work/diff"; fail "$1: files changed"; }
     done
-    [ -z "$(find "$p" -name '*.ccoup-new')" ] || fail "$1: temporary files left"
+    [ -z "$(find "$p" -xdev -name '*.ccoup-new')" ] || fail "$1: temporary files left"
 }
 save() { # save [<word>...]: without words, the file v.c
     keep
@@ -427,6 +427,38 @@ changed src/unmanaged/num.c'
         refused_quietly "syntax error with $h" 'unmanaged function rel.c:2-rel.c:2: line 2: .'
     done
 
+    # They can include a managed header by a relative path. It is checked as the save leaves it.
+    through() { # through <header> <typedef> <body>: a project whose num.c gets num_t through that header
+        start
+        mkdir -p "$p/$(dirname $1)"
+        { printf '// ccoup\n#pragma once\n'; echo 'typedef int cnt_t;'; } > "$p/include/demo/typedef_cnt_t.h"
+        { printf '// ccoup\n#pragma once\n'
+          case $2 in *cnt_t*) echo '#include "demo/typedef_cnt_t.h"' ;; esac
+          echo "$2"; } > "$p/include/demo/typedef_num_t.h"
+        echo "#include \"$(dirname $1 | sed 's/[^/]*/../g')/include/demo/typedef_num_t.h\"" > "$p/$1"
+        printf '#include "../../%s"\nint um_num(num_t n) %s\n' "$1" "$3" > "$p/src/unmanaged/num.c"
+        q depends_on num_t
+        grep -q '^int um_num' "$work/v.c" || fail "the test needs code that includes $1"
+    }
+    for h in extra/z.h extra/deep/z.h; do
+        through $h 'typedef int num_t;' '{ return n; }'
+        edit 's/^typedef int num_t;/typedef cnt_t num_t;/; s/{ return n; }/{ cnt_t c = n; return c; }/'
+        save; report "code that needs a managed change through $h" 'changed include/demo/typedef_num_t.h
+changed src/unmanaged/num.c'
+        through $h 'typedef cnt_t num_t;' '{ cnt_t c = n; return c; }'
+        edit 's/^typedef cnt_t num_t;/typedef int num_t;/; s/cnt_t c = n;/cnt_t c = n + 1;/'
+        save; refused_quietly "code that a managed change breaks through $h" 'unmanaged function num.c:2-num.c:2: line 2: .'
+        through $h 'typedef int num_t;' '{ return n; }'
+        edit 's/\bnum_t\b/amount_t/g'
+        save; saved "managed typedef renamed that $h includes"
+        grep -qx 'new include/demo/typedef_amount_t.h' "$work/out" || fail "managed typedef that $h includes: not renamed"
+        grep -q 'um_num(amount_t n)' "$p/src/unmanaged/num.c" || fail "managed typedef that $h includes: user not changed"
+        grep '^error ' "$work/out" > "$work/a" || fail "missing header in $h not told"
+        [ "$(wc -l < "$work/a")" -eq 1 ] || fail "missing header in $h: other errors"
+        grep '^error [^ ]*: line [0-9]*: ' "$work/a" | grep 'demo/typedef_num_t.h' | grep -q 'check' ||
+            fail "missing header in $h: wrong error"
+    done
+
     # A file has changed since. What is printed then can be saved.
     start
     q depends_on vec_push; cp "$work/v.c" "$work/one"
@@ -644,6 +676,22 @@ python3 -I -c 'print("/*" + ("x" * 99 + "\n") * 700000 + "*/")' >> "$work/v.c"
 keep
 [ "$(write_error depends_on/vec_push)" != none ] || fail "a text of 70 MB written"
 same "a text of 70 MB written"
+
+# The project can be mounted inside itself. Looking for headers must not lead into the mount.
+fresh
+m=$p/mnt
+mkdir "$m"
+"$c" "$p" "$m" || fail "mount inside the project"
+inside() { # inside <what>: save, and if that hangs, end the mount, as it would block the rest
+    save
+    [ $status -ne 124 ] || { pkill -KILL -f "$c $p $m" || :; fail "$1: it hangs"; }
+}
+q depends_on um_twice; cp "$work/v.c" "$work/one"
+edit 's/x \* 2/x * /'
+inside "syntax error, mounted inside"
+refused_quietly "syntax error, mounted inside" 'unmanaged function um.c:6-um.c:6: line 6: .'
+cp "$work/one" "$work/v.c"; e_um
+inside "mounted inside"; report "mounted inside" 'changed src/unmanaged/um.c'
 
 # Files that are made in the mount meanwhile are not lost. Many are made during each save,
 # and removed between them.
