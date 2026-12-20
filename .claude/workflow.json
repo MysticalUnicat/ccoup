@@ -2,7 +2,7 @@
   "main_branch": "main",
   "test_command": "make test",
   "test_paths": [
-    "tests/*",
+    "tests/*"
   ],
   "shared_paths": [
     "Makefile"
