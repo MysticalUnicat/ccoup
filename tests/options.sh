@@ -92,6 +92,11 @@ run promote "$p" global level
 anywhere 'changed src/unmanaged/level.c' promote "$p" global level
 anywhere 'changed src/unmanaged/level.c' promote "$p" global level demo
 [ -f "$p/src/demo/global_level.c" ] || fail "level is not in demo"
+run query "$p" prefix extra -DEXTRA=3
+sed 's/return 1/return 2/' "$work/out" > "$work/extra.c"
+run save "$p" "$work/extra.c"
+[ $status -eq 1 ] || fail "extra saved without the option"
+anywhere 'changed src/unmanaged/level.c' save "$p" "$work/extra.c"
 
 # Several, in different places.
 run query -DOTHER "$p" prefix -DEXTRA=3 extra -DLAST
@@ -115,6 +120,8 @@ for o in --users=full --users -x -D -; do
     unknown $o deps "$p" src/unmanaged/hello.c
     unknown $o includes "$p" src/demo/function_main.c
     unknown $o promote "$p"
+    unknown $o save "$p"
+    unknown $o save "$p" "$work/extra.c"
     unknown $o promote "$p" function say_hello
     unknown $o promote "$p" function say_hello demo
 done
@@ -132,6 +139,7 @@ refused "a setting after -D"; named "a setting after -D"
 for words in query "query $p" "query $p depends_on" "query $p depends_on vec_push x" "query $p src x" \
     decls "decls $p" "decls $p src/unmanaged/hello.c x" deps "deps $p" "deps $p src/unmanaged/hello.c x" \
     includes "includes $p" "includes $p src/demo/function_main.c x" \
+    save "save $p $work/extra.c x" "save $p $work/missing.c" \
     promote "promote $p function" "promote $p function say_hello demo x"; do
     run $words; refused "$words"
     run $words -DEXTRA; refused "$words -DEXTRA"
