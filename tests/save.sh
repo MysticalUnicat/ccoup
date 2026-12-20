@@ -117,6 +117,10 @@ report_changed() { # report_changed <what> <file>: only that, next to any errors
     saved "$1"
     [ "$(grep -v '^error ' "$work/out")" = "changed $2" ] || fail "$1: another report"
 }
+um_error() { # um_error <what> <line> [<name>]: um.c is saved, with an error for what is in that line
+    report_changed "$1" src/unmanaged/um.c
+    grep "^error unmanaged function um.c:$2-um.c:$2: ." "$work/out" | grep -qw -- "${3:-.*}" || fail "$1: error not told"
+}
 refused() { # refused <what> [<pattern in the reason>]
     [ $status -eq 1 ] || fail "$1: status $status"
     [ -s "$work/err" ] || fail "$1: no reason"
@@ -274,6 +278,46 @@ deleted src/demo/function_vec_pop.c'
     q depends_on um_twice
     edit 's/x \* 2/x + x/'; save
     report "correct unmanaged code" 'changed src/unmanaged/um.c'
+
+    # Also if the file had such an error before, so that a repair that fails is seen.
+    start
+    q depends_on um_twice
+    edit 's/x \* 2/x * nope/'; save; um_error "undeclared name" 6 nope
+    q depends_on um_twice
+    edit 's/nope/nope2/'; save; um_error "another undeclared name" 6 nope2
+    q depends_on um_twice
+    edit 's/x \* nope2/x + nope2/'; save; um_error "undeclared name that stays" 6 nope2
+    q depends_on um_twice
+    edit 's/nope2/2/'; save
+    report "undeclared name repaired" 'changed src/unmanaged/um.c'
+
+    # An error in a declaration that is not changed is not told, and hides no other.
+    start
+    edit 's/um_twice(2)/um_twice(old)/' "$p/src/unmanaged/um.c"
+    for name in nope old; do # old is used by both then
+        q depends_on um_twice
+        edit "s/x \* 2/x * $name/"; save; um_error "undeclared name \"$name\" next to an old one" 6 $name
+        grep -q '^error unmanaged function um.c:7-' "$work/out" && fail "error for code that was not changed"
+        q depends_on um_twice
+        edit "s/x \* $name/x * 2/"; save
+        report "undeclared name \"$name\" repaired next to an old one" 'changed src/unmanaged/um.c'
+    done
+    start
+    edit 's/um_twice(2)/um_twice(2) + /' "$p/src/unmanaged/um.c"
+    q depends_on um_twice
+    grep -q 'return x \* 2;' "$work/v.c" || fail "the test needs um_twice in the view of a file with an error"
+    edit 's/x \* 2/x * 3/'; save
+    report "correct code next to an old syntax error" 'changed src/unmanaged/um.c'
+    q depends_on um_twice
+    edit 's/x \* 3/x * /'; save; um_error "syntax error next to an old one" 6
+    if [ $mode = mount ]; then # only a view from before the error still has the code to repair
+        start
+        q depends_on um_twice; cp "$work/v.c" "$work/one"
+        edit 's/um_twice(2)/um_twice(2) + /'; save; um_error "syntax error" 7
+        edit 's/um_twice(2) + /um_twice(2) * /'; save; um_error "another syntax error" 7
+        save "$work/one"
+        report "syntax error repaired" 'changed src/unmanaged/um.c'
+    fi
 
     # A file has changed since. What is printed then can be saved.
     start
