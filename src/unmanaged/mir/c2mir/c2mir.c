@@ -2308,6 +2308,12 @@ static void pre_finish (c2m_ctx_t c2m_ctx) {
   free (c2m_ctx->pre_ctx);
 }
 
+static void include_not_found (c2m_ctx_t c2m_ctx, const char *fname, pos_t err_pos) {
+  if (c2m_options->message_output != NULL)
+    error (c2m_ctx, err_pos, "error in opening file %s", fname);
+  longjmp (c2m_ctx->env, 1);  // ???
+}
+
 static void add_include_stream (c2m_ctx_t c2m_ctx, const char *fname, const char *content, const struct c2m_input * progmatic_input,
                                 pos_t err_pos) {
   pre_ctx_t pre_ctx = c2m_ctx->pre_ctx;
@@ -2321,9 +2327,7 @@ static void add_include_stream (c2m_ctx_t c2m_ctx, const char *fname, const char
       && c2m_options->deplist != NULL)
     c2m_options->deplist (c2m_options->deplist_user_data, fname);
   if (content == NULL && (progmatic_input == NULL || progmatic_input->getc == NULL) && (f = fopen (fname, "rb")) == NULL) {
-    if (c2m_options->message_output != NULL)
-      error (c2m_ctx, err_pos, "error in opening file %s", fname);
-    longjmp (c2m_ctx->env, 1);  // ???
+    include_not_found (c2m_ctx, fname, err_pos);
   }
   if (progmatic_input != NULL && progmatic_input->getc != NULL)
     add_progmatic_input_stream (c2m_ctx, fname, progmatic_input);
@@ -2609,6 +2613,9 @@ static const char *get_include_fname (c2m_ctx_t c2m_ctx, token_t t, const char *
       fullname = get_full_name (c2m_ctx, system_header_dirs[i], name, TRUE);
       if (file_found_p (fullname)) return uniq_cstr (c2m_ctx, fullname).s;
     }
+    /* not in the current directory, so that it does not matter where this is run */
+    if (c2m_options->deplist != NULL) c2m_options->deplist (c2m_options->deplist_user_data, name);
+    include_not_found (c2m_ctx, name, t->pos);
   }
   return name;
 }

@@ -27,7 +27,7 @@
  * unmanaged file, or any managed one that mentions name. Says what is wrong. */
 static int ccoup_try_changes(const struct ccoup_change_list *plan, const char *name, struct ccoup_buf *why) {
   char dir[PATH_MAX];
-  int rc = ccoup_make_copy(dir, plan, 0);
+  int rc = ccoup_make_copy(dir, plan);
   if (rc) {
     return rc;
   }
