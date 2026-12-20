@@ -132,12 +132,21 @@ refused as a whole (`EINVAL`). Now it is saved.
 - The reason has a line for each error: `<marker>: line <n>: <message>` if it is in a declaration
   that the save changes, with the marker as it is in the text that was saved, and
   `<file>: line <n>: <message>` if it is anywhere else in the file or in a header, as after
-  removing a typedef that other code needs. The line is that in the file as it would be.
+  removing a typedef that other code needs. The line is that in the file as it would be. `<file>` is
+  where the error is, so the header if it is in one, relative to the project if it is inside, and
+  never a path in a temporary copy.
 - This is done only if a save changes unmanaged files, and only for those.
-- Other programs use the mount while it checks, and their files must not end up in a temporary
-  copy. So the way `promote` tries its changes (`ccoup_try_changes`), which points
-  `ccoup_root_fd` to a copy of the project for a while, can't be used as it is. Parsing with
-  the plan, or a copy that is passed on explicitly, can.
+- It is checked in a temporary copy of the project with the changes in it, as `promote` does. But
+  `ccoup_try_changes` points `ccoup_root_fd` to the copy for a while. In a mount, other programs
+  could then lose files in it. So here the copy is passed on explicitly, and
+  `ccoup_root_fd` never changes in a mount.
+- The check has to find the same headers as the file does in the project, other than those that the
+  save removes. So the copy also has links to everything else in the project directory, not only
+  `src` and `include`. If a header still isn't found that the save doesn't remove, as with a
+  relative path that leads out of the project, the file is parsed in its own place with its new text
+  (`options.text`). That only misses other changes of the same save.
+- The views are filtered before declarations are picked (`ccoup_render_view`). A refused save doesn't
+  change the view that the mount remembers, nor its line numbers.
 
 **An `#include` that isn't found** is not a syntax error, and doesn't make a save refused. Renaming
 a managed declaration everywhere has to work also if unmanaged code includes its header by hand.
@@ -282,6 +291,9 @@ has to be printed again, and where errors are shown.
     syntax error.
 19. Files that are created in the mount while views with unmanaged code are saved there are in
     the project afterwards.
+20. An unmanaged file that includes a header elsewhere in the project (`../../x.h`), or outside it by
+    a relative path, is checked like others: correct code gets no `error` line, an undeclared name
+    gets one, and a syntax error is refused.
 
 ## Not included
 
