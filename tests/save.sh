@@ -7,6 +7,8 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 c=$here/ccoup base=$work/base
 m= n=0 mode=none status=0
+export TMPDIR="$work/tmp"
+mkdir "$TMPDIR"
 trap '[ -z "$m" ] || fusermount3 -u "$m" 2>/dev/null || :; rm -rf "$work"' EXIT
 fail() {
     echo "FAIL ($mode): $*"
@@ -121,6 +123,24 @@ um_error() { # um_error <what> <line> [<name>]: um.c is saved, with an error for
     report_changed "$1" src/unmanaged/um.c
     grep "^error unmanaged function um.c:$2-um.c:$2: ." "$work/out" | grep -qw -- "${3:-.*}" || fail "$1: error not told"
 }
+um_user() { # unmanaged code that includes the header of vec_push by hand, in line 2
+    cat << 'END'
+#include "demo/struct_vec.h"
+#include "demo/function_vec_push.h"
+void um_old(struct vec *);
+void um(struct vec *v) { um_old(v); }
+/* keep */
+void um_old(struct vec *v) { vec_push(v, 1); }
+int after;
+END
+}
+no_header() { # no_header <what> <name>: user.c is saved, with one error, about the header of that function
+    saved "$1"
+    grep '^error ' "$work/out" > "$work/a" || fail "$1: missing header not told"
+    [ "$(wc -l < "$work/a")" -eq 1 ] || fail "$1: other errors"
+    grep '^error src/unmanaged/user.c: line 2: ' "$work/a" | grep "demo/function_$2.h" | grep -q 'check' ||
+        fail "$1: wrong error for a missing header"
+}
 refused() { # refused <what> [<pattern in the reason>]
     [ $status -eq 1 ] || fail "$1: status $status"
     [ -s "$work/err" ] || fail "$1: no reason"
@@ -134,6 +154,7 @@ refused_quietly() { # the same, and no view is printed
 shows_current() { # shows_current <what> <query>...: the view as it is now was printed
     what=$1
     shift
+    grep -qF -- "$*" "$work/err" || fail "$what: the message does not say that this is $*"
     cp "$work/out" "$work/current"
     head -n 1 "$work/current" | grep -q "^// ccoup view [0-9a-f]\{8\}: $* (" || fail "$what: not the view of $*"
     q "$@"
@@ -261,18 +282,18 @@ deleted src/demo/function_vec_pop.c'
     grep -q '^error demo function vec_push: line [0-9]*: .' "$work/out" || fail "error not told"
     grep '^error ' "$work/out" | grep -qv '^error demo function vec_push: ' && fail "error for something else"
 
-    # So is unmanaged code. These edits keep the number of lines, and so the markers.
+    q depends_on vec_push
+    edit 's/vec_pushes += ;/vec_pushes += nope;/'; save
+    report_changed "managed code with an undeclared name" src/demo/function_vec_push.c
+    grep -v '^changed ' "$work/out" | grep -v '^error demo function vec_push: .*\bnope\b' && fail "error for something else"
+    grep -q '^error ' "$work/out" || fail "undeclared name in managed code not told"
+
+    # So is unmanaged code with an undeclared name. These edits keep the number of lines,
+    # and so the markers.
     start
     q depends_on um_twice
-    edit 's/x \* 2/x * /'; save
-    report_changed "unmanaged code with an error" src/unmanaged/um.c
-    grep -q 'return x \* ;' "$p/src/unmanaged/um.c" || fail "unmanaged code with an error not saved"
-    grep -q '^error unmanaged function um.c:6-um.c:6: .' "$work/out" || fail "error in unmanaged code not told"
-    start
-    q depends_on um_twice
-    edit 's/x \* 2/x + x/; s/um_twice(2)/um_twice(2) + /'; save # the second one is wrong
-    report_changed "unmanaged code, right and wrong" src/unmanaged/um.c
-    grep -q '^error unmanaged function um.c:7-um.c:7: .' "$work/out" || fail "error next to correct unmanaged code not told"
+    edit 's/x \* 2/x + x/; s/um_twice(2)/um_twice(nope)/'; save # the second one is wrong
+    um_error "unmanaged code, right and wrong" 7 nope
     grep '^error ' "$work/out" | grep -qv '^error unmanaged function um.c:7-um.c:7: ' && fail "error for correct unmanaged code"
     start
     q depends_on um_twice
@@ -302,22 +323,109 @@ deleted src/demo/function_vec_pop.c'
         edit "s/x \* $name/x * 2/"; save
         report "undeclared name \"$name\" repaired next to an old one" 'changed src/unmanaged/um.c'
     done
+
+    # Nothing is shown of unmanaged files with a syntax error, or whose header has one.
     start
-    edit 's/um_twice(2)/um_twice(2) + /' "$p/src/unmanaged/um.c"
-    q depends_on um_twice
-    grep -q 'return x \* 2;' "$work/v.c" || fail "the test needs um_twice in the view of a file with an error"
+    q prefix um_; cp "$work/v.c" "$work/one"
+    grep -q '(2 declarations)' "$work/one" || fail "the test needs two declarations"
+    cp "$p/src/unmanaged/um.c" "$work/um.c"; cp "$p/src/unmanaged/um.h" "$work/um.h"
+    for at in before after header; do
+        case $at in
+        before) echo 'int um_x um_y;' | cat - "$work/um.c" > "$p/src/unmanaged/um.c" ;;
+        after) echo 'int um_x um_y;' | cat "$work/um.c" - > "$p/src/unmanaged/um.c" ;;
+        header) echo 'int broken(;' | cat "$work/um.h" - > "$p/src/unmanaged/um.h" ;;
+        esac
+        for k in 1 2; do # the second time from the cache
+            q prefix um_
+            head -n 1 "$work/v.c" | grep -q '(0 declarations)' || fail "error $at the code: count"
+            printf '\n// ccoup unparsed um.c\n' > "$work/a"
+            body "$work/v.c" | diff -u "$work/a" - || fail "error $at the code: shown"
+        done
+        cat "$work/um.c" > "$p/src/unmanaged/um.c"; cat "$work/um.h" > "$p/src/unmanaged/um.h"
+        q prefix um_
+        body "$work/one" > "$work/a"; body "$work/v.c" | diff -u "$work/a" - || fail "error $at the code: not back after repair"
+    done
+
+    # A save that would make one is refused, as is everything else in it. The same view is
+    # saved after a repair.
+    start
+    um_user > "$p/src/unmanaged/user.c"
+    q depends_on um_twice; cp "$work/v.c" "$work/one"
+    edit 's/x \* 2/x * /'
+    for k in 1 2; do
+        save; refused_quietly "syntax error" 'unmanaged function um.c:6-um.c:6: line 6: .'
+    done
+    save_stdin; refused_quietly "syntax error from standard input" 'unmanaged function um.c:6-um.c:6: line 6: .'
+    cp "$work/one" "$work/v.c" # the marker is that in the text, the line that in the new file
+    edit 's/x \* 2/\n    x\n    * 2/; s/um_twice(2)/um_twice(2) + /'
+    save; refused_quietly "syntax error further down" 'unmanaged function um.c:7-um.c:7: line 9: .'
+    cp "$work/one" "$work/v.c" # found in the declaration after it
+    edit 's/x \* 2; }/x * 2;/'
+    save; refused_quietly "missing brace" 'src/unmanaged/um.c: line 7: .'
+    grep -q "$work/tmp" "$work/err" && fail "path of a temporary file in the reason"
+    cp "$work/one" "$work/v.c"
     edit 's/x \* 2/x * 3/'; save
-    report "correct code next to an old syntax error" 'changed src/unmanaged/um.c'
-    q depends_on um_twice
-    edit 's/x \* 3/x * /'; save; um_error "syntax error next to an old one" 6
-    if [ $mode = mount ]; then # only a view from before the error still has the code to repair
-        start
-        q depends_on um_twice; cp "$work/v.c" "$work/one"
-        edit 's/um_twice(2)/um_twice(2) + /'; save; um_error "syntax error" 7
-        edit 's/um_twice(2) + /um_twice(2) * /'; save; um_error "another syntax error" 7
-        save "$work/one"
-        report "syntax error repaired" 'changed src/unmanaged/um.c'
+    report "syntax error repaired" 'changed src/unmanaged/um.c'
+    q depends_on vec_push; e_body; cp "$work/v.c" "$work/one"
+    edit 's/vec_push(v, 1)/vec_push(v, )/'
+    save; refused_quietly "syntax error next to correct managed code" 'unmanaged function user.c:[0-9]*-user.c:[0-9]*: line [0-9]*: .'
+    save "$work/one"; report "correct managed code" 'changed src/demo/function_vec_push.c'
+
+    # The error can also be in code that the save does not change.
+    start
+    printf 'typedef int num;\nint use_num(num n) { return n; }\nint late_num(num n);\n' > "$p/src/unmanaged/ty.c"
+    q depends_on num; cp "$work/v.c" "$work/one"
+    edit '/^.. ccoup unmanaged typedef ty.c:1-ty.c:1$/,/^typedef/d'
+    grep -q '^typedef' "$work/v.c" && fail "the test needs the typedef to be left out"
+    save; refused_quietly "typedef removed" 'src/unmanaged/ty.c: line [0-9]*: .'
+    cp "$work/one" "$work/v.c"; edit 's/\bnum\b/count/g' # but not in the prototype, which is not shown
+    save; refused_quietly "typedef renamed" 'src/unmanaged/ty.c: line 3: .'
+
+    # It is checked with the rest of the save: cnt_t comes with the new include of num_t.
+    start
+    printf '// ccoup\n#pragma once\ntypedef int cnt_t;\n' > "$p/include/demo/typedef_cnt_t.h"
+    printf '// ccoup\n#pragma once\ntypedef int num_t;\n' > "$p/include/demo/typedef_num_t.h"
+    printf '#include "demo/typedef_num_t.h"\nint um_num(num_t n) { return n; }\n' > "$p/src/unmanaged/num.c"
+    q depends_on num_t; cp "$work/v.c" "$work/one"
+    edit 's/{ return n; }/{ cnt_t c = n; return c; }/'
+    save; refused_quietly "cnt_t is unknown" 'unmanaged function num.c:2-num.c:2: line 2: .'
+    edit 's/^typedef int num_t;/typedef cnt_t num_t;/'
+    save; report "managed typedef and code that needs it" 'changed include/demo/typedef_num_t.h
+changed src/unmanaged/num.c'
+
+    # A hand-written #include of a header that the save takes away stays, and is told.
+    start
+    um_user > "$p/src/unmanaged/user.c"
+    q depends_on vec_push; e_name; save
+    no_header "rename with a header included by hand" vec_push
+    grep -qx 'new src/demo/function_vec_add.c' "$work/out" || fail "not renamed"
+    grep -q 'vec_add(v, 1)' "$p/src/unmanaged/user.c" || fail "unmanaged user not changed"
+    if [ $mode = mount ]; then # the same view can be saved again
+        edit 's/\bvec_add\b/vec_more/g'; save
+        no_header "renamed again" vec_push
+    else
+        q depends_on vec_add
     fi
+    q prefix um_old
+    grep -q '(0 declarations)' "$work/v.c" && grep -qx '// ccoup unparsed user.c' "$work/v.c" ||
+        fail "shown although a header is missing"
+
+    # Headers elsewhere in the project, and outside it.
+    start
+    echo 'typedef int x_t;' > "$p/x.h"; cp "$p/x.h" "$work/$n/y.h"
+    mkdir "$p/extra"; cp "$p/x.h" "$p/extra/z.h"
+    for h in ../../x.h ../../extra/z.h ../../../y.h; do
+        printf '#include "%s"\nint rel(x_t a) { return a; }\n' $h > "$p/src/unmanaged/rel.c"
+        q prefix rel; grep -q 'return a;' "$work/v.c" || fail "the test needs code that includes $h"
+        edit 's/return a/return -a/'; save
+        report "correct code with $h" 'changed src/unmanaged/rel.c'
+        q prefix rel; edit 's/return -a/return nope/'; save
+        report_changed "undeclared name with $h" src/unmanaged/rel.c
+        grep -q '^error unmanaged function rel.c:2-rel.c:2: .*\bnope\b' "$work/out" || fail "undeclared name with $h: not told"
+        [ "$(grep -c '^error ' "$work/out")" = 1 ] || fail "undeclared name with $h: other errors"
+        q prefix rel; edit 's/return nope/return +/'; save
+        refused_quietly "syntax error with $h" 'unmanaged function rel.c:2-rel.c:2: line 2: .'
+    done
 
     # A file has changed since. What is printed then can be saved.
     start
@@ -502,4 +610,86 @@ rm -f "$r" 2> /dev/null && fail "the report can be deleted"
 echo 'int stray;' >> "$work/v.c"
 ( cat "$work/v.c" > "$m/query/depends_on/vec_push.c" ) 2> /dev/null && fail "two definitions written"
 echo 'changed src/demo/function_vec_push.c' | diff - "$r" || fail "report after a refused save"
+
+# Writing a syntax error to the mount is refused too.
+write_error() { # write_error <view>: write v.c, and print the name of the error
+    python3 -I -c 'import errno, os, sys
+data = open(sys.argv[1], "rb").read()
+f = os.open(sys.argv[2], os.O_WRONLY | os.O_TRUNC)
+try:
+    while data:
+        data = data[os.write(f, data):]
+    os.close(f)
+    print("none")
+except OSError as e:
+    print(errno.errorcode[e.errno])' "$work/v.c" "$m/query/$1.c"
+}
+start
+um_user > "$p/src/unmanaged/user.c"
+q depends_on vec_push; e_body; cp "$work/v.c" "$work/one"
+edit 's/vec_push(v, 1)/vec_push(v, )/'
+keep
+[ "$(write_error depends_on/vec_push)" = EINVAL ] || fail "syntax error written: not EINVAL"
+same "syntax error written"
+grep -q 'unmanaged function user.c:6-user.c:6: line 6: .' "$m/query/failed/$(id "$work/v.c")/reason" ||
+    fail "syntax error written: wrong reason"
+cp "$work/one" "$work/v.c"
+[ "$(write_error depends_on/vec_push)" = none ] || fail "repaired view not written"
+[ "$(changes)" = 'changed src/demo/function_vec_push.c' ] || fail "repaired view: $(changes)"
+
+# If a write fails, what came before it is not saved when the file is closed.
+start
+q depends_on vec_push; e_body
+python3 -I -c 'print("/*" + ("x" * 99 + "\n") * 700000 + "*/")' >> "$work/v.c"
+keep
+[ "$(write_error depends_on/vec_push)" != none ] || fail "a text of 70 MB written"
+same "a text of 70 MB written"
+
+# Files that are made in the mount meanwhile are not lost. Many are made during each save,
+# and removed between them.
+start
+q depends_on um_twice
+python3 -I - "$p" "$m" "$work/v.c" <<'END' || fail "files made during saves"
+import os, sys, threading
+project, mount, view = sys.argv[1:]
+text = open(view).read()
+bad = []
+for turn in range(1, 41):
+    done = threading.Event()
+    made = [[] for _ in range(4)]
+    def make(names, t):
+        while not done.is_set() and not bad:
+            name = ("note_%d_%d", "include/demo/note_%d_%d.txt")[t % 2] % (t, len(names))
+            try:
+                with open(os.path.join(mount, name), "w") as f:
+                    f.write(name)
+                names.append(name)
+            except OSError as e:
+                bad.append("%s cannot be made: %s" % (name, e))
+    threads = [threading.Thread(target=make, args=(made[t], t)) for t in range(4)]
+    for t in threads:
+        t.start()
+    try:
+        with open(mount + "/query/depends_on/um_twice.c", "w") as f:
+            f.write(text.replace("x * 2", "x * %d" % (turn + 2)))
+    except OSError as e:
+        bad.append("save %d: %s" % (turn, e))
+    done.set()
+    for t in threads:
+        t.join()
+    for name in sum(made, []):
+        try:
+            with open(os.path.join(project, name)) as f:
+                if f.read() != name:
+                    bad.append(name + " has lost its text")
+        except OSError:
+            bad.append(name + " is not in the project")
+    if bad:
+        sys.exit("\n".join(bad[:5]))
+    for name in sum(made, []):
+        os.unlink(os.path.join(mount, name))
+END
+grep -q 'x \* 42;' "$p/src/unmanaged/um.c" || fail "not saved while files were made"
+unmount
+[ -z "$(ls -A "$TMPDIR")" ] || fail "temporary files left: $(ls -A "$TMPDIR")"
 echo "save: all tests passed"

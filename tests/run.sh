@@ -82,12 +82,17 @@ int other, zed_c = 1;
 // ccoup unmanaged function sub/zed.c:12-sub/zed.c:12
 int zed_macro(void) { END_MACRO'
 printf 'int bad_before;\nint bad bad;\nint bad_after;\n' > "$um/bad.c"
-view bad '// ccoup query: prefix bad (2 declarations)
+view bad '// ccoup query: prefix bad (0 declarations)
 
-// ccoup unparsed bad.c
+// ccoup unparsed bad.c'
+sed -i 's/bad bad/bad_now/' "$um/bad.c" # and back when it is repaired
+view bad '// ccoup query: prefix bad (3 declarations)
 
 // ccoup unmanaged global bad.c:1-bad.c:1
 int bad_before;
+
+// ccoup unmanaged global bad.c:2-bad.c:2
+int bad_now;
 
 // ccoup unmanaged global bad.c:3-bad.c:3
 int bad_after;'

@@ -183,6 +183,26 @@ grep -q 'nothing declares cyc_get' "$work/err" || fail "what breaks: $(cat "$wor
 promote struct cyc
 promote function cyc_get
 [ -z "$(ls -A "$TMPDIR")" ] || fail "temporary files left"
+
+# A file with a syntax error is left out, and the rest is as without it.
+p=$work/broken u=$p/src/unmanaged
+cp -r "$here/example/demo" "$p"
+printf 'int bad_before;\nint bad bad;\nint bad_after;\n' > "$u/bad.c"
+"$here/ccoup" promote "$p" > "$work/out" 2> "$work/err" || fail "list with a broken file"
+echo 'function say_hello src/unmanaged/hello.c:3' | diff - "$work/out" || fail "list with a broken file"
+echo '1 of 3 unmanaged declarations can be promoted' | diff - "$work/err" || fail "count with a broken file"
+for name in bad_before bad_after; do
+    "$here/ccoup" promote "$p" global $name > "$work/out" 2> "$work/err" && fail "$name promoted"
+    [ ! -s "$work/out" ] || fail "output for $name"
+    echo "cannot promote global $name: src/unmanaged/bad.c cannot be parsed by itself" | diff - "$work/err" ||
+        fail "reason for $name"
+done
+"$here/ccoup" promote "$p" function say_hello > "$work/out" 2> "$work/err" || fail "say_hello next to a broken file"
+echo 'changed include/demo/function_say_hello.h
+new src/demo/function_say_hello.c
+changed src/demo/function_main.c
+changed src/unmanaged/hello.c' | diff - "$work/out" || fail "output next to a broken file"
+[ ! -s "$work/err" ] || fail "message next to a broken file"
 for args in "$p function" "$p function half x" "$p half" ""; do
     "$here/ccoup" promote $args 2>/dev/null && fail "wrong usage accepted: $args"
 done
