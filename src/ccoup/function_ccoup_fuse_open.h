@@ -9,10 +9,12 @@
 #include "ccoup/enum_ccoup_vkind.h"
 #include "ccoup/global_ccoup_root_fd.h"
 #include "ccoup/struct_ccoup_view_handle.h"
+#include "function_ccoup_is_own_request.h"
 #include "function_ccoup_is_virtual.h"
 #include "function_ccoup_open_real.h"
 #include "function_ccoup_open_view.h"
 #include "function_ccoup_read_failed.h"
+#include "function_ccoup_read_saved.h"
 #include "function_ccoup_rel.h"
 #include "function_ccoup_virtual_kind.h"
 static int ccoup_fuse_open(const char *path, struct fuse_file_info *fi) {
@@ -24,11 +26,14 @@ static int ccoup_fuse_open(const char *path, struct fuse_file_info *fi) {
   if (kind == CCOUP_V_PROJECT) {
     return -ELOOP;
   }
-  if (kind != CCOUP_V_VIEW && kind != CCOUP_V_FAILED_FILE) {
+  if (kind != CCOUP_V_VIEW && kind != CCOUP_V_FAILED_FILE && kind != CCOUP_V_SAVED_FILE) {
     return kind == CCOUP_V_NONE ? -ENOENT : -EISDIR;
   }
+  if (ccoup_is_own_request()) {
+    return -EDEADLK;
+  }
   int is_writable = (fi->flags & O_ACCMODE) != O_RDONLY;
-  if (is_writable && kind == CCOUP_V_FAILED_FILE) {
+  if (is_writable && kind != CCOUP_V_VIEW) {
     return -EROFS;
   }
   struct ccoup_view_handle *h = calloc(1, sizeof *h);
@@ -38,6 +43,7 @@ static int ccoup_fuse_open(const char *path, struct fuse_file_info *fi) {
   h->fd = -1;
   h->is_writable = is_writable;
   int rc = kind == CCOUP_V_FAILED_FILE            ? ccoup_read_failed(name, &h->b, 1)
+           : kind == CCOUP_V_SAVED_FILE           ? ccoup_read_saved(name, &h->b)
            : is_writable && (fi->flags & O_TRUNC) ? 0
                                                   : ccoup_open_view(name, &h->b);
   if (rc) {

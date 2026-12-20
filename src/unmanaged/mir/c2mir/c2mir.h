@@ -99,6 +99,10 @@ struct c2mir_options {
   void * progmatic_header_user_data;
   void (* deplist)(void * user_data, const char *fname);
   void * deplist_user_data;
+  /* called for each file that is looked for or included: gives the text to take
+     for it, or sets deleted_p if it is to be missing; otherwise returns NULL */
+  const char *(* file_text)(void * user_data, const char *fname, int *deleted_p);
+  void * file_text_user_data;
   /* called for each file-scope declaration, in included files too; strings
      are valid only during the call */
   void (* declaration)(void * user_data, const struct c2mir_decl *decl);

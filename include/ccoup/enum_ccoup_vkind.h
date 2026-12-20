@@ -11,4 +11,7 @@ enum ccoup_vkind {
   CCOUP_V_FAILED,      /* /query/failed */
   CCOUP_V_FAILED_VIEW, /* /query/failed/<id> */
   CCOUP_V_FAILED_FILE, /* /query/failed/<id>/<file> */
+  CCOUP_V_SAVED,       /* /query/saved */
+  CCOUP_V_SAVED_VIEW,  /* /query/saved/<id> */
+  CCOUP_V_SAVED_FILE,  /* /query/saved/<id>/report */
 };

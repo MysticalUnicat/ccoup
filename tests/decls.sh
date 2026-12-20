@@ -89,4 +89,12 @@ grep -q 'bad.c:' "$work/err" || fail "syntax error has no position"
 echo '#include "missing.h"' > "$work/proj/miss.c"
 decls "$work/proj" miss.c > /dev/null 2>&1 && fail "missing include not reported"
 decls "$work/proj" nosuch.c > /dev/null 2>&1 && fail "missing file not reported"
+
+# Headers are also looked for in the current directory.
+cp -r "$demo" "$work/cwd"
+printf '#include "include/demo/struct_vec.h"\nint cw_f(struct vec *v) { return (int)v->len; }\n' > "$work/cwd/src/unmanaged/cw.c"
+cd "$work/cwd"
+check . src/unmanaged/cw.c "function cw_f 2-2 definition"
+cd /
+decls "$work/cwd" src/unmanaged/cw.c > /dev/null 2>&1 && fail "header found from another directory"
 echo "decls: all tests passed"

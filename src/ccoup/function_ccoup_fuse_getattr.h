@@ -20,9 +20,11 @@
 #include "function_ccoup_find_view.h"
 #include "function_ccoup_free_view.h"
 #include "function_ccoup_handle_of.h"
+#include "function_ccoup_is_own_request.h"
 #include "function_ccoup_is_virtual.h"
 #include "function_ccoup_new_view.h"
 #include "function_ccoup_read_failed.h"
+#include "function_ccoup_read_saved.h"
 #include "function_ccoup_rel.h"
 #include "function_ccoup_virtual_kind.h"
 static int ccoup_fuse_getattr(const char *path, struct stat *st, struct fuse_file_info *fi) {
@@ -41,13 +43,16 @@ static int ccoup_fuse_getattr(const char *path, struct stat *st, struct fuse_fil
   memset(st, 0, sizeof *st);
   st->st_uid = getuid();
   st->st_gid = getgid();
-  if (kind == CCOUP_V_VIEW || kind == CCOUP_V_FAILED_FILE) {
+  if (kind == CCOUP_V_VIEW || kind == CCOUP_V_FAILED_FILE || kind == CCOUP_V_SAVED_FILE) {
+    if (ccoup_is_own_request()) {
+      return -EDEADLK;
+    }
     int rc = 0;
     struct ccoup_buf b = {0};
     st->st_nlink = 1;
     st->st_mode = S_IFREG | (kind == CCOUP_V_VIEW ? 0644 : 0444);
-    if (kind == CCOUP_V_FAILED_FILE) {
-      rc = ccoup_read_failed(name, &b, 0);
+    if (kind != CCOUP_V_VIEW) {
+      rc = kind == CCOUP_V_FAILED_FILE ? ccoup_read_failed(name, &b, 0) : ccoup_read_saved(name, &b);
       st->st_size = (off_t)b.len;
       free(b.data);
     } else {
@@ -72,10 +77,13 @@ static int ccoup_fuse_getattr(const char *path, struct stat *st, struct fuse_fil
   }
   st->st_mode = S_IFDIR | 0555;
   st->st_nlink = 2;
-  if (kind == CCOUP_V_FAILED_VIEW) {
+  if (kind == CCOUP_V_FAILED_VIEW || kind == CCOUP_V_SAVED_VIEW) {
+    if (ccoup_is_own_request()) {
+      return -EDEADLK;
+    }
     pthread_mutex_lock(&ccoup_query_lock);
     struct ccoup_view *v = ccoup_find_view(name);
-    int found = v && v->failed;
+    int found = v && (kind == CCOUP_V_FAILED_VIEW ? v->failed : v->report);
     pthread_mutex_unlock(&ccoup_query_lock);
     return found ? 0 : -ENOENT;
   }

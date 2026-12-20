@@ -13,12 +13,13 @@
 #include "function_ccoup_close_db.h"
 #include "function_ccoup_find_mount.h"
 #include "function_ccoup_free_view.h"
-#include "function_ccoup_new_view.h"
+#include "function_ccoup_new_content_view.h"
 #include "function_ccoup_open_db.h"
 #include "function_ccoup_read_file.h"
 #include "function_ccoup_virtual_kind.h"
 /* Print a view. It comes from where the project is mounted, if it is: that is fast,
- * and the view can be saved there. name is NULL for "src". */
+ * and the view can be saved there. If not, ccoup_cmd_save() can still save it. name is
+ * NULL for "src". */
 static int ccoup_cmd_query(const char *project, const char *type, const char *name) {
   char path[PATH_MAX], rest[NAME_MAX + 1], mount[PATH_MAX];
   struct ccoup_buf text = {0};
@@ -39,10 +40,9 @@ static int ccoup_cmd_query(const char *project, const char *type, const char *na
   free(text.data);
   ccoup_open_db(CCOUP_DB_QUERY);
   int rc;
-  struct ccoup_view *v = ccoup_new_view(rest, "00000000", &rc);
+  struct ccoup_view *v = ccoup_new_content_view(rest, &rc);
   if (v) {
-    n = (int)strcspn(v->text.data, ")");
-    printf("%.*s, not mounted, so it cannot be saved%s", n, v->text.data, v->text.data + n);
+    fwrite(v->text.data, 1, v->text.len, stdout);
   } else {
     fprintf(stderr, "%s: %s\n", project, strerror(-rc));
   }

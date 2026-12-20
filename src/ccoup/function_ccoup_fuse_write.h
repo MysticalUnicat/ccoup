@@ -19,11 +19,10 @@ static int ccoup_fuse_write(const char *path, const char *in, size_t size, off_t
     return n < 0 ? -errno : (int)n;
   }
   size_t start = fi->flags & O_APPEND ? h->b.len : (size_t)off;
-  if (start + size > 64 << 20) {
-    return -EFBIG;
-  }
-  int rc = start + size > h->b.len ? ccoup_resize_buf(&h->b, start + size) : 0;
+  int rc = start + size > 64 << 20 ? -EFBIG : start + size > h->b.len ? ccoup_resize_buf(&h->b, start + size) : 0;
   if (rc) {
+    h->is_dirty = 0; /* closing must not save a part of the text */
+    h->rc = rc;
     return rc;
   }
   memcpy(h->b.data + start, in, size);

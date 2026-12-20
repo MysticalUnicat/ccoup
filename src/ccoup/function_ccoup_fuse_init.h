@@ -11,7 +11,9 @@
 #include "function_ccoup_fill_cache.h"
 #include "function_ccoup_open_db.h"
 static void *ccoup_fuse_init(struct fuse_conn_info *conn, struct fuse_config *cfg) {
-  (void)conn;
+  /* Else the kernel lets nobody look in a directory while someone there waits for a view, not
+   * even the one who makes that, for a header. */
+  conn->want |= conn->capable & FUSE_CAP_PARALLEL_DIROPS;
   cfg->use_ino = 0;
   cfg->kernel_cache = 0;
   cfg->attr_timeout = 0; /* query output changes with the tree */

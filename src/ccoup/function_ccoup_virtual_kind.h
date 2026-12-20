@@ -9,7 +9,7 @@
 #include "function_ccoup_is_module.h"
 #include "function_ccoup_skip_dir.h"
 /* For CCOUP_V_VIEW, copies the query into rest, as in struct ccoup_view; for the ones
- * under /query/failed, what follows that. */
+ * under /query/failed and /query/saved, what follows that. */
 static enum ccoup_vkind ccoup_virtual_kind(const char *path, char *rest, size_t size) {
   const char *s;
   if (strcmp(path, "/src.c") == 0 || strcmp(path, "/query/src.c") == 0) {
@@ -41,12 +41,19 @@ static enum ccoup_vkind ccoup_virtual_kind(const char *path, char *rest, size_t 
   if (strcmp(path, "/query/failed") == 0) {
     return CCOUP_V_FAILED;
   }
-  if ((s = ccoup_skip_dir(path, "/query/failed"))) {
+  if (strcmp(path, "/query/saved") == 0) {
+    return CCOUP_V_SAVED;
+  }
+  int is_failed = (s = ccoup_skip_dir(path, "/query/failed")) != NULL;
+  if (is_failed || (s = ccoup_skip_dir(path, "/query/saved"))) {
     if (strlen(s) >= size) {
       return CCOUP_V_NONE;
     }
     snprintf(rest, size, "%s", s);
-    return strchr(s, '/') ? CCOUP_V_FAILED_FILE : CCOUP_V_FAILED_VIEW;
+    if (strchr(s, '/')) {
+      return is_failed ? CCOUP_V_FAILED_FILE : CCOUP_V_SAVED_FILE;
+    }
+    return is_failed ? CCOUP_V_FAILED_VIEW : CCOUP_V_SAVED_VIEW;
   }
   if (!(s = ccoup_skip_dir(path, "/query"))) {
     return CCOUP_V_NONE;
