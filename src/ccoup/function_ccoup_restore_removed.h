@@ -18,11 +18,13 @@
 #include "function_ccoup_find_block.h"
 #include "function_ccoup_free_change_list.h"
 #include "function_ccoup_free_strings.h"
+#include "function_ccoup_note_files.h"
 #include "function_ccoup_refresh_includes.h"
 #include "function_ccoup_start_edit.h"
 /* Bring back the files of declarations that were removed by an earlier save of a
- * view, if its text has them again. */
-static int ccoup_restore_removed(struct ccoup_view *v, const struct ccoup_view *new, struct ccoup_buf *reason) {
+ * view, if its text has them again. before gets the texts of the files that change. */
+static int ccoup_restore_removed(struct ccoup_view *v, const struct ccoup_view *new, struct ccoup_change_list *before,
+                                 struct ccoup_buf *reason) {
   struct ccoup_change_list plan = {0};
   char **names = NULL;
   size_t n_names = 0, cap = 0;
@@ -52,6 +54,9 @@ static int ccoup_restore_removed(struct ccoup_view *v, const struct ccoup_view *
     rc = ccoup_refresh_includes(&plan, names, n_names);
   }
   ccoup_free_strings(names, n_names);
+  if (!rc) {
+    rc = ccoup_note_files(before, &plan);
+  }
   if (!rc) {
     rc = ccoup_apply_changes(&plan);
   }

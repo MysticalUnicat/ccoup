@@ -12,6 +12,9 @@ The long version of [README.md](README.md).
     ./ccoup deps <project-dir> <file> [-D...]    # list what a file uses
     ./ccoup includes <project-dir> <file> [-D...]  # work out a file's #include lines
 
+    ./ccoup query <project-dir> <query> [<name>] [-D...]  # print a view
+    ./ccoup save <project-dir> [<file>] [-D...]          # save one
+
     ./ccoup promote <project-dir> [-D...]                # list what could be managed
     ./ccoup promote <project-dir> <type> <name> [<module>] [-D...]  # make it managed
 
@@ -58,8 +61,8 @@ Other headers, such as a library's `<fuse3/fuse.h>`, must be included by hand an
 are kept. If there are none, names found nowhere are reported.
 
 All of these take `-D<name>[=<value>]` options for macros the project is compiled with.
-For `decls`, `deps`, `includes`, `promote` and `query`, they can be anywhere after the name
-of the command, and any other option is an error. Every word that starts with `-` is taken
+For `decls`, `deps`, `includes`, `promote`, `query` and `save`, they can be anywhere after the
+name of the command, and any other option is an error. Every word that starts with `-` is taken
 as an option, so a project or file with such a name is given as `./<name>`. When mounting,
 options follow the mountpoint, and others than `-D` are passed to FUSE.
 
@@ -103,6 +106,7 @@ Everything in the project is passed through read/write. Added on top:
     /src/<module>.c              the same as /query/module/<module>.c
     /src.c                       the same as /query/src.c
     /query/failed/<id>/          what could not be saved, and why
+    /query/saved/<id>/report     which files the last save of a view changed
 
 These are views: declarations from many files, each preceded by
 `// ccoup <module> <type> <name>`, for example `// ccoup demo function vec_push`.
@@ -183,20 +187,20 @@ trying, so now and then something on it is refused.
     ./ccoup query example/demo src
 
 If the project is mounted, by any path, the view comes from there and can be saved there.
-If not, its first line says so, and it cannot be saved.
+If not, its first line says so, and `ccoup save` can save it, see below.
 
 Parsing takes time, so what was found in files is kept in an SQLite database,
 `.ccoup-cache.db` in the project. It is made again whenever the project is mounted, and
 then filled for all files in the background. While mounted, everything that is parsed is
 written to it too, and no other process can use it; the mount does not show it.
 
-When nothing is mounted, `query`, `promote` and `includes` use it, and add what is
+When nothing is mounted, `query`, `save`, `promote` and `includes` use it, and add what is
 missing. They only check that a file, and the headers it includes, have the same size and
 times as when it was parsed. It is made again if it is damaged or from another build of
 Ccoup, so it can be deleted at any time.
 
-It is for one set of `-D` options. Without any, `query` uses those that it was made with;
-with others, it makes it again. `promote` and `includes` do without it if theirs differ.
+It is for one set of `-D` options. Without any, `query` and `save` use those that it was made
+with; with others, they make it again. `promote` and `includes` do without it if theirs differ.
 
 ## Saving a view
 
@@ -226,7 +230,7 @@ changed are written, and their `#include` lines are worked out again.
 - Unmanaged code replaces the lines it was read from.
 - Code with errors is saved too, and keeps the `#include` lines it had. The errors
   are in the view the next time it is read, as `// ccoup error` lines, which are
-  never saved.
+  never saved. Without a mount, only the output of `ccoup save` has them.
 
 A save is refused as a whole, and changes nothing, if it makes no sense: two
 definitions below one marker, for example, or a name that is already taken.
@@ -236,7 +240,7 @@ in unmanaged files.
 
 ### More than one view
 
-The first line of a view has an id, which is different every time it is read:
+The first line of a view has an id, which is different every time it is read from a mount:
 
     // ccoup view 59e5d387: prefix vec_ (3 declarations)
 
@@ -257,6 +261,51 @@ which is what a three-way merge needs. The result has the new id, so it can be s
 
 Conflict markers have to be resolved first; a view with any left is refused.
 Views are forgotten when the project is unmounted.
+
+### From the command line
+
+`ccoup save` reads a view from a file, or from standard input, and saves it by the same
+rules. It prints each file that is different afterwards, and the errors in the code:
+
+    $ ./ccoup query example/demo depends_on vec_push > view.c
+    $ sed -i 's/vec_pushes++/vec_pushes += /' view.c
+    $ ./ccoup save example/demo view.c
+    changed src/demo/function_vec_push.c
+    error demo function vec_push: line 6: syntax error on ; (expected '<statement>'):
+    error demo function vec_push: line 2: unfinished compound statement
+
+The status is 0 if the view was saved, also with errors in the code or if there was nothing
+to change. It is 1 if the save was refused, and 2 if the command was called wrongly or the
+file cannot be read. Why goes to standard error. If the files have changed since the view was
+read, standard output gets the view as it is now, with a new id, which can be changed and
+saved.
+
+If the project is mounted, the view is saved there. The mount keeps what the last save of
+each view did in `/query/saved/<id>/report`, also for views that were saved by writing to them.
+
+Without a mount, nothing remembers a view. So its id is made from its query, the `-D`
+options, its files and its declarations, and the first line ends with a hash of the query:
+
+    // ccoup view 1a2b3c4d: depends_on vec_push (2 declarations), not mounted 9e01f7aa
+
+To save it, Ccoup makes the view again, and refuses the save if the id is not the same. So:
+
+- After a save that changes what the view shows, print it again for the next change. From a
+  mount, the same view can be saved again and again.
+- A new declaration that belongs in the view makes it old, too.
+- It works again when the files are as they were.
+- The errors are only told by the save, not by the next `ccoup query`.
+
+If the query in the first line does not fit the hash, because a name was replaced everywhere,
+Ccoup looks for the name that does. It does not find a prefix in other case than the names
+it matches, nor a name that is gone, as when the same rename is saved twice. While mounted,
+it does not find names in unmanaged code that need the `-D` options of the mount.
+
+Several `ccoup save` at once wait for each other, but nothing keeps out editors, `ccoup
+promote` or a mount that starts meanwhile.
+
+A view that was printed without a mount cannot be saved in a mount, since everyone who
+prints it gets the same id. `ccoup save` prints that of the mount instead.
 
 ### Editors
 

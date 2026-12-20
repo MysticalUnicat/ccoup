@@ -38,6 +38,7 @@ The mount shows the project itself, plus:
     /query/related_to/<name>.c   all of those
     /query/module/<module>.c     a whole module, also /src/<module>.c
     /query/src.c                 all modules, also /src.c
+    /query/saved/<id>/report     which files the last save of a view changed
 
 Each declaration follows a line that says what it is:
 
@@ -54,10 +55,10 @@ Edit a view and save it to change the code:
 - **Remove** one by deleting it from its own `depends_on` view. Anything else that is
   missing from a view is left alone.
 
-Code with errors is saved, and the errors are shown in the view. A save that makes no
-sense, or whose files have changed since the view was read, is refused as a whole.
-`/query/failed/<id>/` then has the `reason`, and `base.c`, `yours.c` and `current.c` for
-a three-way merge.
+Code with errors is saved, and the errors are shown in the view. (Without a mount, only
+`ccoup save` tells them.) A save that makes no sense, or whose files have changed since the
+view was read, is refused as a whole. `/query/failed/<id>/` then has the `reason`, and
+`base.c`, `yours.c` and `current.c` for a three-way merge.
 
 Editors have to write to the file itself, as Vim and nano do. For Kakoune, source
 `tools/ccoup.kak`: it shows refused saves and adds `:ccoup-merge`.
@@ -66,15 +67,25 @@ Editors have to write to the file itself, as Vim and nano do. For Kakoune, sourc
 
     ./ccoup query <project> depends_on <name>           # print a view
     ./ccoup query <project> src                         # or prefix, with_dep, module …
+    ./ccoup save <project> [<file>]                     # save one, or from standard input
     ./ccoup promote <project>                           # unmanaged code that can be managed
     ./ccoup promote <project> <type> <name> [<module>]  # move it to a module
     ./ccoup decls <project> <file>                      # what a file declares
     ./ccoup deps <project> <file>                       # what it uses
     ./ccoup includes <project> <file>                   # the #include lines it needs
 
-`query` asks the mounted project if there is one, and its output can be saved there.
-Otherwise it uses `.ccoup-cache.db`, where Ccoup keeps what it found in files. That can be
-deleted at any time, and should not be committed.
+`query` and `save` use the mounted project if there is one, but do not need it:
+
+    ./ccoup query example/demo depends_on vec_push > view.c
+    ./ccoup save example/demo view.c
+
+`save` prints the files that changed and the errors in the code, or why it was refused. If
+the files have changed since the view was printed, it prints the view as it is now. Without
+a mount, the view has to be printed again after every save that changes it. One printed
+before mounting cannot be saved in the mount.
+
+Without a mount, they use `.ccoup-cache.db`, where Ccoup keeps what it found in files. That can
+be deleted at any time, and should not be committed.
 
 All take `-D<name>[=<value>]` for the macros a project is compiled with, anywhere after
 the name of the command. Headers of other libraries have to be included by hand, and are

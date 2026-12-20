@@ -31,7 +31,7 @@ static int ccoup_fuse_readdir(const char *path, void *dbuf, fuse_fill_dir_t fill
   (void)flags;
   char name[NAME_MAX + 1];
   enum ccoup_vkind kind = ccoup_virtual_kind(path, name, sizeof name);
-  if (kind == CCOUP_V_VIEW || kind == CCOUP_V_FAILED_FILE || kind == CCOUP_V_PROJECT) {
+  if (kind == CCOUP_V_VIEW || kind == CCOUP_V_FAILED_FILE || kind == CCOUP_V_SAVED_FILE || kind == CCOUP_V_PROJECT) {
     return -ENOTDIR;
   }
   if (kind == CCOUP_V_NONE && ccoup_is_virtual(path)) {
@@ -48,6 +48,7 @@ static int ccoup_fuse_readdir(const char *path, void *dbuf, fuse_fill_dir_t fill
       }
       fill(dbuf, "failed", NULL, 0, 0);
       fill(dbuf, "module", NULL, 0, 0);
+      fill(dbuf, "saved", NULL, 0, 0);
       fill(dbuf, "src.c", NULL, 0, 0);
     }
     if (kind == CCOUP_V_MODULES) {
@@ -58,13 +59,16 @@ static int ccoup_fuse_readdir(const char *path, void *dbuf, fuse_fill_dir_t fill
       ccoup_free_strings(extra, n);
     }
     pthread_mutex_lock(&ccoup_query_lock);
-    for (struct ccoup_view *v = ccoup_views; kind == CCOUP_V_FAILED && v; v = v->next) {
-      if (v->failed) {
+    for (struct ccoup_view *v = ccoup_views; (kind == CCOUP_V_FAILED || kind == CCOUP_V_SAVED) && v; v = v->next) {
+      if (kind == CCOUP_V_FAILED ? v->failed : v->report) {
         fill(dbuf, v->id, NULL, 0, 0);
       }
     }
-    struct ccoup_view *v = kind == CCOUP_V_FAILED_VIEW ? ccoup_find_view(name) : NULL;
-    for (int i = 0; v && v->failed && ccoup_failed_names[i]; i++) {
+    struct ccoup_view *v = kind == CCOUP_V_FAILED_VIEW || kind == CCOUP_V_SAVED_VIEW ? ccoup_find_view(name) : NULL;
+    if (kind == CCOUP_V_SAVED_VIEW && v && v->report) {
+      fill(dbuf, "report", NULL, 0, 0);
+    }
+    for (int i = 0; kind == CCOUP_V_FAILED_VIEW && v && v->failed && ccoup_failed_names[i]; i++) {
       fill(dbuf, ccoup_failed_names[i], NULL, 0, 0);
     }
     pthread_mutex_unlock(&ccoup_query_lock);

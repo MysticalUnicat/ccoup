@@ -18,4 +18,5 @@ struct ccoup_view {
   struct timespec mtime; /* of the newest file */
   char *failed;          /* what could not be saved, or NULL */
   char *reason;
+  char *report; /* what the last save did, or NULL */
 };

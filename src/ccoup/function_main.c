@@ -14,6 +14,7 @@
 #include "function_ccoup_cmd_includes.h"
 #include "function_ccoup_cmd_promote.h"
 #include "function_ccoup_cmd_query.h"
+#include "function_ccoup_cmd_save.h"
 #include "function_ccoup_new_project.h"
 #include "function_ccoup_open_db.h"
 #include "function_ccoup_open_project.h"
@@ -24,6 +25,8 @@
  *                                      make an empty project and mount it
  *   ccoup query <project-dir> <query> [<name>] [-D...]
  *                                      print a view, see below
+ *   ccoup save <project-dir> [<file>] [-D...]
+ *                                      save a view from a file or standard input
  *   ccoup decls <project-dir> <file> [-D...]   list the declarations in a file
  *   ccoup deps <project-dir> <file> [-D...]    list what a file uses
  *   ccoup includes <project-dir> <file> [-D...]
@@ -45,10 +48,11 @@
  *   /query/module/<module>.c     everything in a module, also /src/<module>.c
  *   /query/src.c                 everything managed, also /src.c
  *   /query/failed/<id>/          what could not be saved, and why
+ *   /query/saved/<id>/report     which files the last save of a view changed
  *
  * "ccoup query" prints the same views: "prefix <prefix>", "depends_on <name>" and so
- * on, "module <module>", or "src". What was found in files is cached in
- * .ccoup-cache.db in the project.
+ * on, "module <module>", or "src". "ccoup save" saves them, with or without a mount. What
+ * was found in files is cached in .ccoup-cache.db in the project.
  *
  * A declaration lives in a file named <namespace>_<name>.<ext>, where the
  * namespace is struct, enum, function, global or typedef. Declarations are
@@ -70,7 +74,8 @@ int main(int argc, char *argv[]) {
                                                                                            : NULL;
   int is_promote = !is_new && argc > 1 && strcmp(argv[1], "promote") == 0;
   int is_query = !is_new && argc > 1 && strcmp(argv[1], "query") == 0;
-  int is_mount = !cmd && !is_promote && !is_query;
+  int is_save = !is_new && argc > 1 && strcmp(argv[1], "save") == 0;
+  int is_mount = !cmd && !is_promote && !is_query && !is_save;
   int n = is_mount ? 3 : 2, bad = argc < n; /* words, from here on without options */
   const char *setting = NULL;
   ccoup_project_defines = calloc((size_t)argc + 1, sizeof *ccoup_project_defines);
@@ -92,9 +97,15 @@ int main(int argc, char *argv[]) {
   }
   int is_src = is_query && n > 3 && strcmp(argv[3], "src") == 0;
   int has_name = is_promote && n > 3;
+  int has_file = is_save && n > 3;
   int has_module = has_name && n > 5;
   if (!is_mount) {
-    bad |= n != (is_query ? (is_src ? 4 : 5) : is_promote ? (has_module ? 6 : has_name ? 5 : 3) : 4);
+    bad |= n != (is_query     ? (is_src ? 4 : 5)
+                 : is_save    ? (has_file ? 4 : 3)
+                 : is_promote ? (has_module ? 6
+                                 : has_name ? 5
+                                            : 3)
+                              : 4);
   } else if (!bad) {
     argv[argc = n] = NULL;
   }
@@ -111,14 +122,18 @@ int main(int argc, char *argv[]) {
             "       %s query <project-dir> prefix|with_dep|depends_on|related_to|module <name> "
             "[-D<name>[=<value>]...]\n"
             "       %s query <project-dir> src [-D<name>[=<value>]...]\n"
+            "       %s save <project-dir> [<file>] [-D<name>[=<value>]...]\n"
             "       %s promote <project-dir> [<type> <name> [<module>]] "
             "[-D<name>[=<value>]...]\n"
             "The options of a command can be anywhere after its name.\n",
-            argv[0], argv[0], argv[0], argv[0], argv[0]);
+            argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
     return 2;
   }
   if (is_query) {
     return !ccoup_open_project(argv[2]) ? 1 : ccoup_cmd_query(argv[2], argv[3], is_src ? NULL : argv[4]);
+  }
+  if (is_save) {
+    return !ccoup_open_project(argv[2]) ? 1 : ccoup_cmd_save(argv[2], has_file ? argv[3] : NULL);
   }
   if (cmd == ccoup_cmd_includes && access(argv[2], F_OK) == 0 && ccoup_open_project(argv[2])) {
     ccoup_open_db(CCOUP_DB_SHARE);

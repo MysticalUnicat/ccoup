@@ -9,8 +9,10 @@
 #include "ccoup/struct_ccoup_edit.h"
 #include "ccoup/struct_ccoup_view.h"
 #include "ccoup/struct_ccoup_view_block.h"
+#include "function_ccoup_append_report.h"
 #include "function_ccoup_apply_changes.h"
 #include "function_ccoup_buf_printf.h"
+#include "function_ccoup_buf_str.h"
 #include "function_ccoup_change_set.h"
 #include "function_ccoup_check_files.h"
 #include "function_ccoup_find_block.h"
@@ -19,25 +21,26 @@
 #include "function_ccoup_free_change_list.h"
 #include "function_ccoup_is_gone.h"
 #include "function_ccoup_move_view.h"
+#include "function_ccoup_note_files.h"
 #include "function_ccoup_plan_managed.h"
 #include "function_ccoup_plan_unmanaged.h"
 #include "function_ccoup_restore_removed.h"
 #include "function_ccoup_set_save_error.h"
 #include "function_ccoup_split_view.h"
 /* Write what was changed in the text of a view back to the files. Either all of
- * it is saved, or nothing and reason says why. */
+ * it is saved, or nothing and reason says why. v->report then tells what was done. */
 static int ccoup_save_edits(struct ccoup_view *v, const char *text, size_t len, struct ccoup_buf *reason) {
   struct ccoup_view new = {0};
-  struct ccoup_change_list plan = {0}, plan_u = {0};
+  struct ccoup_change_list plan = {0}, plan_u = {0}, before = {0};
   struct ccoup_edit *managed = NULL, *unmanaged = NULL;
-  struct ccoup_buf *errors = NULL;
+  struct ccoup_buf *errors = NULL, report = {0};
   size_t n_managed = 0, n_unmanaged = 0, n_removed = 0;
   int rc = ccoup_check_files(v, reason);
   if (!rc) {
     rc = ccoup_split_view(&new, v, text, len, reason);
   }
   if (!rc) {
-    rc = ccoup_restore_removed(v, &new, reason);
+    rc = ccoup_restore_removed(v, &new, &before, reason);
   }
   size_t n_max = new.n_blocks + v->n_blocks + 1;
   if (!rc && (!(managed = calloc(n_max, sizeof *managed)) || !(unmanaged = calloc(n_max, sizeof *unmanaged)) ||
@@ -90,6 +93,9 @@ static int ccoup_save_edits(struct ccoup_view *v, const char *text, size_t len, 
     rc = ccoup_change_set(&plan, plan_u.v[i].path, plan_u.v[i].text);
   }
   if (!rc) {
+    rc = ccoup_note_files(&before, &plan);
+  }
+  if (!rc) {
     rc = ccoup_apply_changes(&plan);
   }
   for (size_t i = 0; !rc && i < n_managed; i++) {
@@ -108,6 +114,25 @@ static int ccoup_save_edits(struct ccoup_view *v, const char *text, size_t len, 
   if (!rc) {
     rc = ccoup_move_view(v, managed, n_managed, unmanaged, n_unmanaged);
   }
+  if (!rc) {
+    rc = ccoup_buf_str(&report, "");
+  }
+  if (!rc) {
+    rc = ccoup_append_report(&report, &before);
+  }
+  for (size_t i = 0; !rc && i < n_managed; i++) {
+    for (const char *s = errors[i].len ? errors[i].data : ""; !rc && *s; s += *s == '\n') {
+      size_t n = strcspn(s, "\n");
+      rc = ccoup_buf_printf(&report, "error %s: %.*s\n", managed[i].marker, (int)n, s);
+      s += n;
+    }
+  }
+  if (!rc) {
+    free(v->report);
+    v->report = report.data;
+  } else {
+    free(report.data);
+  }
   for (size_t i = 0; i < n_managed && errors; i++) {
     free(errors[i].data);
   }
@@ -116,6 +141,7 @@ static int ccoup_save_edits(struct ccoup_view *v, const char *text, size_t len, 
   free(unmanaged);
   ccoup_free_change_list(&plan);
   ccoup_free_change_list(&plan_u);
+  ccoup_free_change_list(&before);
   ccoup_free_blocks(&new);
   return rc;
 }
