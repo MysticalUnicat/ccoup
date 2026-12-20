@@ -1,27 +1,26 @@
 Verdict: go
-
-Summary: The problem is real. The proposal solves it with the existing rules for saving, and keeps the documented protection against overwriting somebody else's save. I found nothing that would make a save wrong. I read the code, documentation and tests, but ran nothing.
+Summary: The problem is real, and the new rule for unmanaged files with syntax errors closes the silent gap that the last verification found. It narrows documented behaviour, but the proposal says so, records it as the user's decision, and names the tests and documentation that change. I read the code, documentation and tests, and ran nothing.
 
 (Paths are below /home/unicat/ccoup/.claude/worktrees/command-save/.)
-
-These claims hold in the code:
-- **Lookup in a mount:** a view is found by its id, not by the path written to (`src/ccoup/function_ccoup_save_view.h:30-41`, `src/ccoup/function_ccoup_fuse_write.h:15`). So always writing to `/query/prefix/_.c` works.
-- **Views printed before mounting:** their id is refused as "read too long ago, or before mounting", and stays refused. The entry kept for the refusal has no view text (`src/ccoup/function_ccoup_refuse_save.h:14-31`, `src/ccoup/function_ccoup_save_view.h:35`). `tests/write.sh:221` already covers such an id.
-- **Renaming:** replacing a name everywhere also changes the first line (`README.md:50`, `tests/remove.sh:29`). The hash of the query handles that, and criterion 3 tests it.
-
-What it affects:
-- the first line of views printed without a mount
-- the list of `/query`
-- the new `/query/saved`
-- the tests named in criterion 12
-
-It changes neither the project's files nor the format of the cache.
 
 Must fix: none
 
 Consider:
 
-- **Renamed text from before mounting.** When the mount refuses an unknown id, it takes the query for `current.c` from the edited first line (`src/ccoup/function_ccoup_refuse_save.h:24`, `src/ccoup/function_ccoup_read_failed.h:34-36`). If a name was replaced everywhere, `save` would print the view of the new name, which doesn't exist yet, so it has 0 declarations. Nothing is lost, but it isn't "the view as it is now". The command could compare the hash first, and then find the original query or print no view. Criterion 10 could include this case.
-- **Order of the input checks.** Without a mount, the query is checked with `ccoup_virtual_kind`, which refuses a module that doesn't exist (`src/ccoup/function_ccoup_virtual_kind.h:26`). If a module name was replaced everywhere, that check has to come after the search for the original query. Otherwise the search among modules never runs.
-- **Upper and lower case in prefixes.** Prefixes match regardless of case (`DETAILS.md:116`), so a view of `prefix VEC_` can show `vec_push`. Searching only the beginnings of names as they are written would not find `VEC_` after a replacement. The save is then refused with a reason, so this is safe, but worth a sentence.
-- **Open the mount's file with `O_TRUNC`.** Without it, opening makes and remembers a view of `prefix _` (`src/ccoup/function_ccoup_fuse_open.h:40-42`), and the end of that view would stay behind a shorter text.
+- **The exception for a missing `#include` is wider than the text says.**
+  - "Nothing after it was checked" seems too weak. `proposals/command-save/verification.md:31` saw none of the file's code in the view, wherever the `#include` was. So a syntax error above the `#include` would probably be saved unnoticed too. The `error` line should say that the file was not checked.
+  - "It can only be missing because of the save" is not true in a mount. A remembered view can be saved again after the header is gone, as `tests/remove.sh:33` and `:41` do. Every later save of that file through that view then skips the syntax check, until the `#include` is repaired. That is acceptable, but should be stated, and the `error` line should come each time.
+
+- **Renaming an unmanaged typedef everywhere can now be refused.**
+  - Views don't show hand-written prototypes or macros in unmanaged files (`README.md:51-53`, `DETAILS.md:241`). If a prototype in the same file uses the typedef, the file would no longer parse after the rename, so the save is refused. Today it is saved and the prototype is repaired afterwards.
+  - This follows from criterion 16, but "What follows from this" doesn't mention it. It also belongs in those two places in the documentation.
+
+- **Keep the filter to views.**
+  - `ccoup_load_graph` is shared by views (`src/ccoup/function_ccoup_render_view.h:23`), the search for a query by its hash (`src/ccoup/function_ccoup_find_query.h:35`) and `promote` (`src/ccoup/function_ccoup_cmd_promote.h:21`).
+  - Dropping the declarations in `src/ccoup/function_ccoup_scan_unmanaged_file.h` would change the "N of M" count that `promote` prints (`src/ccoup/function_ccoup_cmd_promote.h:43-52`), and what `promote <type> <name>` finds. The proposal says `promote` doesn't change, so it should say where the filter goes, or have a criterion for it.
+
+- **More files can be left out than the two kinds listed.**
+  - A file that only parses with the project's `-D` options is hidden when they aren't given.
+  - The proposal doesn't say whether a syntax error in an included header, such as one of another library, hides the file. The parser returns one result for the file and its headers together (`src/ccoup/function_ccoup_parse_file.c:86`), so it probably does. Both cases deserve a sentence in the proposal and in `DETAILS.md`.
+
+- **Criterion 15 asks for the marker in the reason.** An error like a missing `}` can be reported further down, outside the changed declaration (`DETAILS.md:284-285`). By the rule under "Saved", that line has the file instead of the marker. The criterion should allow for this.

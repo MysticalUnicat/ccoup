@@ -121,7 +121,8 @@ right although its code is not.
 
 **Shown.** A view has no declarations of a file that can't be parsed. Now it has those that the
 parser recognised, before and after the error. The `// ccoup unparsed <file>` line stays as it
-is: for files that contain the name that the query is about.
+is: for files that contain the name that the query is about. This is done for views only: the
+code that finds declarations is shared with `promote`, whose output must not change.
 
 **Saved.** A save after which an unmanaged file that it changes would have a syntax error is
 refused as a whole (`EINVAL`). Now it is saved.
@@ -140,9 +141,11 @@ refused as a whole (`EINVAL`). Now it is saved.
 
 **An `#include` that isn't found** is not a syntax error, and doesn't make a save refused. Renaming
 a managed declaration everywhere has to work also if unmanaged code includes its header by hand.
-That `#include` stays as it is, as now, and has to be changed in the file. As a file with an
-`#include` that isn't found is not shown, it can only be missing because of the save. So it is
-told in an `error` line, `error <file>: line <n>: ...`, since nothing after it was checked.
+That `#include` stays as it is, as now, and has to be changed in the file. Until then the parser
+can't check the file at all, so a syntax error in it is not noticed. Each save that changes such a
+file therefore has an `error` line, `error <file>: line <n>: ...`, with the header that wasn't
+found, and that the file was not checked. A new view doesn't show such a file, so this only happens
+in the save that takes the header away and, in a mount, in later ones of the same view.
 
 What follows from this:
 
@@ -150,6 +153,11 @@ What follows from this:
   header that needs a typedef from elsewhere, can't be seen or changed in views. Change the
   file itself. Of the 77 unmanaged files of Ccoup itself, that is 18, all in MIR: code for other
   processors, and parts of other files.
+- An error in a header that a file includes, also one of another library, counts as one in the file.
+  So does one that is only there because a `-D` option is missing.
+- Replacing the name of an unmanaged typedef everywhere is refused if a hand-written prototype or a
+  macro in the same file uses it, since views don't show those. Now it is saved, and they are
+  repaired afterwards. `README.md` and `DETAILS.md` say so where they explain renaming.
 - If `foo` uses something in a file that is left out, and the file doesn't contain `foo`, the view
   `with_dep foo` lacks it and doesn't say so. That can happen now too, but less often.
 - Managed code with a syntax error is still shown and saved. Each declaration has its own file, so
@@ -196,8 +204,9 @@ query it is.
 If a mount saved the view but its report can't be read, stderr says so and the status is 0.
 
 A refused save changes nothing. So if a write to a view in a mount fails, for example because the
-text is over 64 MB, closing the file doesn't save the part that was received, as it does now. (One case in a mount does now: a save that brings back a
-removed declaration and is then refused. That is fixed in `save-preview`, not here.)
+text is over 64 MB, closing the file doesn't save the part that was received, as it does now.
+(There is one exception in a mount, as now: a save that brings back a removed declaration and is
+then refused. That is fixed in `save-preview`, not here.)
 
 Without a mount, the `error` lines are the only notice of errors: the next `ccoup query` doesn't
 show them, as a mount does.
@@ -260,7 +269,7 @@ has to be printed again, and where errors are shown.
     they are back.
 15. A save that puts a syntax error in an unmanaged file is refused, with and without a mount, and
     also by writing to the mount: status 1 (`EINVAL` when writing), a reason with the marker, line
-    and message, and no file changed, also not by correct changes in the same save. (For a save
+    and message (or the file, if the parser finds the error below the declaration), and no file changed, also not by correct changes in the same save. (For a save
     that also brings back a removed declaration, see "Output".) The same view with the error
     repaired is saved.
 16. A save that removes an unmanaged typedef which the rest of its file needs is refused, and the
@@ -269,7 +278,9 @@ has to be printed again, and where errors are shown.
 17. Renaming a managed function everywhere works also if unmanaged code that uses it includes its
     header by hand (`tests/remove.sh` has this case). The report then has an `error` line
     for that file, and no other.
-18. Files that are created in the mount while views with unmanaged code are saved there are in
+18. `ccoup promote` gives the same output as before for a project that has an unmanaged file with a
+    syntax error.
+19. Files that are created in the mount while views with unmanaged code are saved there are in
     the project afterwards.
 
 ## Not included
