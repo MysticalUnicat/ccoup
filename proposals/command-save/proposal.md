@@ -110,30 +110,51 @@ if it is empty, it is refused. Without a mount, it also checks that the query na
 `ccoup_virtual_kind` on the path made from it, as `ccoup_cmd_query` does. So a made-up query like
 `depends_on ../../x` leads nowhere. This is done after looking for the query by its hash.
 
-### Unmanaged files that do not parse
+### Unmanaged files with a syntax error
 
 Decided by the user after the first version of this was built: Ccoup neither shows nor saves an
-unmanaged file that its parser (MIR) can't parse. This holds for a mount too, also when a
-program writes a view itself.
-
-- **Shown.** A view has no declarations of such a file. Now it has those before the first syntax
-  error. The `// ccoup unparsed <file>` line stays, since without it nothing says that
-  declarations may be missing.
-- **Saved.** A save after which an unmanaged file that it changes would not parse is refused as
-  a whole (`EINVAL`), with the errors as the reason: the marker, the line and the message. Now it
-  is saved. The file is checked as it will be after the save, together with everything else that
-  the save changes, such as a new typedef in a managed header.
-
-"Can't parse" means a syntax error, or an `#include` that isn't found: such a file isn't shown
-now either. An undeclared name or a wrong type is not a syntax error.
+unmanaged file in which its parser (MIR) finds a syntax error. This holds for a mount too,
+also when a program writes a view itself.
 
 Without this, a syntax error hides undeclared names in the rest of the file, and a save looks
-right although its code is not. Now every unmanaged file that can be saved can be checked
-for names.
+right although its code is not.
 
-Managed code with a syntax error is still shown and saved: each declaration has its own file, so
-the error hides nothing else. Valid C that MIR doesn't know can't be saved through a view in an
-unmanaged file; change the file itself for that.
+**Shown.** A view has no declarations of a file that can't be parsed. Now it has those that the
+parser recognised, before and after the error. The `// ccoup unparsed <file>` line stays as it
+is: for files that contain the name that the query is about.
+
+**Saved.** A save after which an unmanaged file that it changes would have a syntax error is
+refused as a whole (`EINVAL`). Now it is saved.
+
+- The file is checked before anything is written, as it would be after the save, with everything
+  else that the save changes, such as a typedef in a managed header.
+- The reason has a line for each error: `<marker>: line <n>: <message>` if it is in a declaration
+  that the save changes, with the marker as it is in the text that was saved, and
+  `<file>: line <n>: <message>` if it is anywhere else in the file or in a header, as after
+  removing a typedef that other code needs. The line is that in the file as it would be.
+- This is done only if a save changes unmanaged files, and only for those.
+- Other programs use the mount while it checks, and their files must not end up in a temporary
+  copy. So the way `promote` tries its changes (`ccoup_try_changes`), which points
+  `ccoup_root_fd` to a copy of the project for a while, can't be used as it is. Parsing with
+  the plan, or a copy that is passed on explicitly, can.
+
+**An `#include` that isn't found** is not a syntax error, and doesn't make a save refused. Renaming
+a managed declaration everywhere has to work also if unmanaged code includes its header by hand.
+That `#include` stays as it is, as now, and has to be changed in the file. As a file with an
+`#include` that isn't found is not shown, it can only be missing because of the save. So it is
+told in an `error` line, `error <file>: line <n>: ...`, since nothing after it was checked.
+
+What follows from this:
+
+- Valid C that MIR doesn't know, and files that are only valid where they are included, such as a
+  header that needs a typedef from elsewhere, can't be seen or changed in views. Change the
+  file itself. Of the 77 unmanaged files of Ccoup itself, that is 18, all in MIR: code for other
+  processors, and parts of other files.
+- If `foo` uses something in a file that is left out, and the file doesn't contain `foo`, the view
+  `with_dep foo` lacks it and doesn't say so. That can happen now too, but less often.
+- Managed code with a syntax error is still shown and saved. Each declaration has its own file, so
+  the error hides nothing else.
+- `promote` doesn't change. It refuses such files already, with its own reason.
 
 ### Output
 
@@ -156,8 +177,8 @@ Then one for each error in the declarations that were changed, which are saved a
     error unmanaged function um.c:1-um.c:1: line 1: nothing declares nope
 
 For managed code, these are syntax errors and undeclared names. For unmanaged code, they are
-undeclared names, also if they were there before the save. Those in declarations that the
-save didn't change are not told.
+undeclared names, also if they were there before the save, and an `#include` that isn't found,
+see above. Undeclared names in declarations that the save didn't change are not told.
 
 | | stdout | stderr | status |
 |---|---|---|---|
@@ -184,7 +205,9 @@ show them, as a mount does.
 ### Documentation
 
 `README.md`, `DETAILS.md`, and the comment and usage message in `function_main.c`. What they
-say about views that can't be saved without a mount is no longer true. They also say when a view
+say about views that can't be saved without a mount is no longer true, nor what they say about
+errors in unmanaged code (`README.md` at "Code with errors is saved", `DETAILS.md` at "unparsed",
+in "Saving a view" and in "From the command line"). They also say when a view
 has to be printed again, and where errors are shown.
 
 ## Acceptance criteria
@@ -228,17 +251,26 @@ has to be printed again, and where errors are shown.
     without options, is not stale.
 12. `/query/saved` is listed in `/query`, and `/query/saved/<id>/report` can't be written.
     The tests that check that list (`tests/query.sh`, `tests/cache.sh`, `tests/paths.sh`)
-    and the old first line (`tests/cache.sh`) change with this.
+    and the old first line (`tests/cache.sh`) change with this. `tests/run.sh` (`bad.c`) and
+    the parts of `tests/save.sh` about syntax errors in unmanaged code change with 14 and 15.
 13. Of several saves that change the same body in different ways from one printed view at
     the same time, without a mount, exactly one succeeds.
-14. A view has no declarations of an unmanaged file with a syntax error, also not those before
-    the error, but has its `// ccoup unparsed` line. After the file is repaired, they are back.
+14. A view has no declarations of an unmanaged file with a syntax error, neither those before the
+    error nor those after it, but has its `// ccoup unparsed` line. After the file is repaired,
+    they are back.
 15. A save that puts a syntax error in an unmanaged file is refused, with and without a mount, and
-    also by writing to the mount: status 1 (`EINVAL` when writing), a reason that names the marker
-    and the error, and no file changed, also not by correct changes in the same save. So is a save
-    that removes a typedef which the rest of its file needs. The same view with the error repaired
-    is saved. A save that changes a managed typedef, and unmanaged code that is only right with
-    that change, is not refused.
+    also by writing to the mount: status 1 (`EINVAL` when writing), a reason with the marker, line
+    and message, and no file changed, also not by correct changes in the same save. (For a save
+    that also brings back a removed declaration, see "Output".) The same view with the error
+    repaired is saved.
+16. A save that removes an unmanaged typedef which the rest of its file needs is refused, and the
+    reason names the file. A save that changes a managed typedef, and unmanaged code that is
+    only right with that change, is not refused.
+17. Renaming a managed function everywhere works also if unmanaged code that uses it includes its
+    header by hand (`tests/remove.sh` has this case). The report then has an `error` line
+    for that file, and no other.
+18. Files that are created in the mount while views with unmanaged code are saved there are in
+    the project afterwards.
 
 ## Not included
 
