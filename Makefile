@@ -32,6 +32,8 @@ test: ccoup
 	sh tests/cache.sh
 	sh tests/new.sh
 	sh tests/modules.sh
+	sh tests/paths.sh
+	sh tests/options.sh
 	sh tests/remove.sh
 	sh tests/promote.sh
 	sh tests/decls.sh

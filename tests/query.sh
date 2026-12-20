@@ -55,7 +55,7 @@ check() { # check <path of view> <markers>
     esac
     head -n 1 "$m/$1.c" | grep -q "^// ccoup view [0-9a-f]*: $name (" || fail "first line of $1"
 }
-[ "$(ls "$m/query" | sort | tr '\n' ' ')" = 'depends_on failed prefix related_to with_dep ' ] || fail "ls query"
+[ "$(ls "$m/query" | sort | tr '\n' ' ')" = 'depends_on failed module prefix related_to src.c with_dep ' ] || fail "ls query"
 
 check query/with_dep/vec_push 'demo struct vec
 demo function vec_grow
