@@ -109,9 +109,8 @@ adding `; users=full` to it would break renaming and new declarations.
 
 ## Open questions
 
-1. **Is a first step what you want?** The other choice is one larger change with
-   `CCOUP_detail_levels`, which gives views real settings at once. Recommended: this step
-   first, as it is useful alone and makes the other change smaller.
-2. **The specification is not in git.** Chapters 5.2 and 8.1 of `docs/ccoup.md` need this
-   change too, but work in a worktree can't reach them. Recommended: put `docs/` in git
-   separately; until then, update them by hand after merging.
+None. Decided by the user:
+
+1. This first step comes before `CCOUP_detail_levels`, not together with it.
+2. `docs/` stays out of git. Chapters 5.2 and 8.1 of `docs/ccoup.md` need this change too;
+   they are updated by hand after merging, and are not part of the work on this branch.
