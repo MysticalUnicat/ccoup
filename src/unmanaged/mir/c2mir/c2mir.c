@@ -1033,7 +1033,7 @@ static void add_stream (c2m_ctx_t c2m_ctx, FILE *f, const char *fname,
 
 static int str_getc (c2m_ctx_t c2m_ctx) {
   if (*cs->curr == '\0') return EOF;
-  return *cs->curr++;
+  return (unsigned char) *cs->curr++; /* as fgetc does, so that '\377' is not EOF */
 }
 
 static void add_string_stream (c2m_ctx_t c2m_ctx, const char *pos_fname, const char *str) {
@@ -2308,16 +2308,17 @@ static void pre_finish (c2m_ctx_t c2m_ctx) {
   free (c2m_ctx->pre_ctx);
 }
 
-static void include_not_found (c2m_ctx_t c2m_ctx, const char *fname, pos_t err_pos) {
-  if (c2m_options->message_output != NULL)
-    error (c2m_ctx, err_pos, "error in opening file %s", fname);
-  longjmp (c2m_ctx->env, 1);  // ???
+static const char *get_file_text (c2m_ctx_t c2m_ctx, const char *fname, int *deleted_p) {
+  *deleted_p = FALSE;
+  if (c2m_options->file_text == NULL) return NULL;
+  return c2m_options->file_text (c2m_options->file_text_user_data, fname, deleted_p);
 }
 
 static void add_include_stream (c2m_ctx_t c2m_ctx, const char *fname, const char *content, const struct c2m_input * progmatic_input,
                                 pos_t err_pos) {
   pre_ctx_t pre_ctx = c2m_ctx->pre_ctx;
   FILE *f;
+  int deleted_p = FALSE;
 
   for (size_t i = 0; i < VARR_LENGTH (char_ptr_t, once_include_files); i++)
     if (strcmp (fname, VARR_GET (char_ptr_t, once_include_files, i)) == 0) return;
@@ -2326,8 +2327,13 @@ static void add_include_stream (c2m_ctx_t c2m_ctx, const char *fname, const char
   if (content == NULL && (progmatic_input == NULL || progmatic_input->getc == NULL)
       && c2m_options->deplist != NULL)
     c2m_options->deplist (c2m_options->deplist_user_data, fname);
-  if (content == NULL && (progmatic_input == NULL || progmatic_input->getc == NULL) && (f = fopen (fname, "rb")) == NULL) {
-    include_not_found (c2m_ctx, fname, err_pos);
+  if (content == NULL && (progmatic_input == NULL || progmatic_input->getc == NULL))
+    content = get_file_text (c2m_ctx, fname, &deleted_p);
+  if (content == NULL && (progmatic_input == NULL || progmatic_input->getc == NULL)
+      && (deleted_p || (f = fopen (fname, "rb")) == NULL)) {
+    if (c2m_options->message_output != NULL)
+      error (c2m_ctx, err_pos, "error in opening file %s", fname);
+    longjmp (c2m_ctx->env, 1);  // ???
   }
   if (progmatic_input != NULL && progmatic_input->getc != NULL)
     add_progmatic_input_stream (c2m_ctx, fname, progmatic_input);
@@ -2536,9 +2542,12 @@ static void copy_and_push_back (c2m_ctx_t c2m_ctx, VARR (token_t) * tokens, pos_
 #endif
 }
 
-static int file_found_p (const char *name) {
+static int file_found_p (c2m_ctx_t c2m_ctx, const char *name) {
   FILE *f;
+  int deleted_p;
 
+  if (get_file_text (c2m_ctx, name, &deleted_p) != NULL) return TRUE;
+  if (deleted_p) return FALSE;
   if ((f = fopen (name, "r")) == NULL) return FALSE;
   fclose (f);
   return TRUE;
@@ -2590,11 +2599,11 @@ static const char *get_include_fname (c2m_ctx_t c2m_ctx, token_t t, const char *
       /* Search relative to the current source dir */
       if (cs->fname != NULL) {
         fullname = get_full_name (c2m_ctx, cs->fname, name, FALSE);
-        if (file_found_p (fullname)) return uniq_cstr (c2m_ctx, fullname).s;
+        if (file_found_p (c2m_ctx, fullname)) return uniq_cstr (c2m_ctx, fullname).s;
       }
       for (size_t i = 0; header_dirs[i] != NULL; i++) {
         fullname = get_full_name (c2m_ctx, header_dirs[i], name, TRUE);
-        if (file_found_p (fullname)) return uniq_cstr (c2m_ctx, fullname).s;
+        if (file_found_p (c2m_ctx, fullname)) return uniq_cstr (c2m_ctx, fullname).s;
       }
     }
     if (c2m_options->progmatic_header != NULL && c2m_options->progmatic_header(c2m_options->progmatic_header_user_data, name, progmatic_input))
@@ -2611,11 +2620,8 @@ static const char *get_include_fname (c2m_ctx_t c2m_ctx, token_t t, const char *
       }
     for (size_t i = 0; system_header_dirs[i] != NULL; i++) {
       fullname = get_full_name (c2m_ctx, system_header_dirs[i], name, TRUE);
-      if (file_found_p (fullname)) return uniq_cstr (c2m_ctx, fullname).s;
+      if (file_found_p (c2m_ctx, fullname)) return uniq_cstr (c2m_ctx, fullname).s;
     }
-    /* not in the current directory, so that it does not matter where this is run */
-    if (c2m_options->deplist != NULL) c2m_options->deplist (c2m_options->deplist_user_data, name);
-    include_not_found (c2m_ctx, name, t->pos);
   }
   return name;
 }
@@ -3860,7 +3866,6 @@ static void processing (c2m_ctx_t c2m_ctx, int ignore_directive_p) {
         int res;
         VARR (token_t) * arg;
         const char *name, *content;
-        FILE *f;
         struct c2m_input progmatic_input;
 
         if ((mc = try_param_macro_call (c2m_ctx, m, t)) != NULL) {
@@ -3876,7 +3881,7 @@ static void processing (c2m_ctx_t c2m_ctx, int ignore_directive_p) {
                 }
                 res = 1;
               } else
-                res = content != NULL || ((f = fopen (name, "r")) != NULL && !fclose (f)) ? 1 : 0;
+                res = content != NULL || file_found_p (c2m_ctx, name) ? 1 : 0;
             } else {
               error (c2m_ctx, t->pos, "wrong arg of predefined __has_include");
               res = 0;

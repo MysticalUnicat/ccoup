@@ -9,6 +9,7 @@
 #include "ccoup/enum_ccoup_vkind.h"
 #include "ccoup/global_ccoup_root_fd.h"
 #include "ccoup/struct_ccoup_view_handle.h"
+#include "function_ccoup_is_own_request.h"
 #include "function_ccoup_is_virtual.h"
 #include "function_ccoup_open_real.h"
 #include "function_ccoup_open_view.h"
@@ -27,6 +28,9 @@ static int ccoup_fuse_open(const char *path, struct fuse_file_info *fi) {
   }
   if (kind != CCOUP_V_VIEW && kind != CCOUP_V_FAILED_FILE && kind != CCOUP_V_SAVED_FILE) {
     return kind == CCOUP_V_NONE ? -ENOENT : -EISDIR;
+  }
+  if (ccoup_is_own_request()) {
+    return -EDEADLK;
   }
   int is_writable = (fi->flags & O_ACCMODE) != O_RDONLY;
   if (is_writable && kind != CCOUP_V_VIEW) {

@@ -154,7 +154,13 @@ int main(int argc, char *argv[]) {
   if (!ccoup_open_project(argv[1])) {
     return 1;
   }
-  /* Drop the project dir from argv; the rest goes to FUSE. */
+  /* The rest of argv goes to FUSE, without the project dir. A view that is being made can need
+   * a header through the mount, if that is over the project, while any number of other requests
+   * wait for the view. So they must not use up the threads. */
+  if (fuse_version() >= 312) { /* before, there was no limit */
+    argv[1] = "-omax_threads=100000";
+    return fuse_main(argc, argv, &ccoup_fuse_ops, NULL);
+  }
   argv[1] = argv[0];
   return fuse_main(argc - 1, argv + 1, &ccoup_fuse_ops, NULL);
 }

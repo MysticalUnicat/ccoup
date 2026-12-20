@@ -142,7 +142,6 @@ does not contain `foo`, `with_dep/foo.c` lacks it without saying so.) This also 
 - files that are only valid where they are included, like a header that needs a typedef from
   elsewhere
 - files that need a `-D` option that was not given
-- files with an `#include` that is only found from the directory that Ccoup is run in
 
 Change such files themselves. `ccoup decls <project-dir> <file>` tells what is wrong with one.
 
