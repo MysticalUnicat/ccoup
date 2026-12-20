@@ -36,8 +36,8 @@ The mount shows the project itself, plus:
     /query/with_dep/<name>.c     <name> and what it uses
     /query/depends_on/<name>.c   <name> and what uses it
     /query/related_to/<name>.c   all of those
-    /src/<module>.c              a whole module
-    /src.c                       all modules
+    /query/module/<module>.c     a whole module, also /src/<module>.c
+    /query/src.c                 all modules, also /src.c
 
 Each declaration follows a line that says what it is:
 
@@ -76,8 +76,9 @@ Editors have to write to the file itself, as Vim and nano do. For Kakoune, sourc
 Otherwise it uses `.ccoup-cache.db`, where Ccoup keeps what it found in files. That can be
 deleted at any time, and should not be committed.
 
-All take `-D<name>[=<value>]` for the macros a project is compiled with. Headers of
-other libraries have to be included by hand, and are kept.
+All take `-D<name>[=<value>]` for the macros a project is compiled with, anywhere after
+the name of the command. Headers of other libraries have to be included by hand, and are
+kept.
 
 ## License
 

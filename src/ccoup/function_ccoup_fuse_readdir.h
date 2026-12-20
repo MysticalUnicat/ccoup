@@ -7,13 +7,11 @@
 #include <limits.h>
 #include <pthread.h>
 #include <stddef.h>
-#include <stdio.h>
 #include <string.h>
 #include <sys/types.h>
 #include <unistd.h>
 #include "ccoup/enum_ccoup_vkind.h"
 #include "ccoup/global_ccoup_failed_names.h"
-#include "ccoup/global_ccoup_project_path.h"
 #include "ccoup/global_ccoup_query_lock.h"
 #include "ccoup/global_ccoup_query_types.h"
 #include "ccoup/global_ccoup_root_fd.h"
@@ -23,7 +21,7 @@
 #include "function_ccoup_find_view.h"
 #include "function_ccoup_free_strings.h"
 #include "function_ccoup_is_virtual.h"
-#include "function_ccoup_list_modules.h"
+#include "function_ccoup_list_module_views.h"
 #include "function_ccoup_rel.h"
 #include "function_ccoup_virtual_kind.h"
 static int ccoup_fuse_readdir(const char *path, void *dbuf, fuse_fill_dir_t fill, off_t off, struct fuse_file_info *fi,
@@ -39,14 +37,25 @@ static int ccoup_fuse_readdir(const char *path, void *dbuf, fuse_fill_dir_t fill
   if (kind == CCOUP_V_NONE && ccoup_is_virtual(path)) {
     return -ENOENT;
   }
+  char **extra = NULL;
+  size_t n = 0, cap = 0;
   if (kind != CCOUP_V_NONE) {
     fill(dbuf, ".", NULL, 0, 0);
     fill(dbuf, "..", NULL, 0, 0);
-    if (kind == CCOUP_V_QUERY) { /* any name works, so those are not listed */
+    if (kind == CCOUP_V_QUERY) { /* any name works in these, so those are not listed */
       for (const char *const *t = ccoup_query_types; *t; t++) {
         fill(dbuf, *t, NULL, 0, 0);
       }
       fill(dbuf, "failed", NULL, 0, 0);
+      fill(dbuf, "module", NULL, 0, 0);
+      fill(dbuf, "src.c", NULL, 0, 0);
+    }
+    if (kind == CCOUP_V_MODULES) {
+      ccoup_list_module_views(&extra, &n, &cap);
+      for (size_t i = 0; i < n; i++) {
+        fill(dbuf, extra[i], NULL, 0, 0);
+      }
+      ccoup_free_strings(extra, n);
     }
     pthread_mutex_lock(&ccoup_query_lock);
     for (struct ccoup_view *v = ccoup_views; kind == CCOUP_V_FAILED && v; v = v->next) {
@@ -71,20 +80,11 @@ static int ccoup_fuse_readdir(const char *path, void *dbuf, fuse_fill_dir_t fill
     return -errno;
   }
   /* Views, and /query. */
-  char **extra = NULL;
-  size_t n = 0, cap = 0;
   if (strcmp(path, "/") == 0) {
     ccoup_add_string(&extra, &n, &cap, "query");
     ccoup_add_string(&extra, &n, &cap, "src.c");
   } else if (strcmp(path, "/src") == 0) {
-    char **modules = NULL;
-    size_t n_modules = 0, cap_modules = 0;
-    ccoup_list_modules(ccoup_project_path, &modules, &n_modules, &cap_modules);
-    for (size_t i = 0; i < n_modules; i++) {
-      snprintf(name, sizeof name, "%.253s.c", modules[i]);
-      ccoup_add_string(&extra, &n, &cap, name);
-    }
-    ccoup_free_strings(modules, n_modules);
+    ccoup_list_module_views(&extra, &n, &cap);
   }
   struct dirent *e;
   while ((e = readdir(d))) {

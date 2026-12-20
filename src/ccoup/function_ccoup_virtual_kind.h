@@ -12,11 +12,11 @@
  * under /query/failed, what follows that. */
 static enum ccoup_vkind ccoup_virtual_kind(const char *path, char *rest, size_t size) {
   const char *s;
-  if (strcmp(path, "/src.c") == 0) {
+  if (strcmp(path, "/src.c") == 0 || strcmp(path, "/query/src.c") == 0) {
     snprintf(rest, size, "src");
     return CCOUP_V_VIEW;
   }
-  if ((s = ccoup_skip_dir(path, "/src"))) {
+  if ((s = ccoup_skip_dir(path, "/src")) || (s = ccoup_skip_dir(path, "/query/module"))) {
     size_t n = strlen(s);
     char module[NAME_MAX + 1];
     if (n < 3 || strcmp(s + n - 2, ".c") != 0 || n - 2 >= sizeof module) {
@@ -34,6 +34,9 @@ static enum ccoup_vkind ccoup_virtual_kind(const char *path, char *rest, size_t 
   }
   if (strcmp(path, "/query/.ccoup") == 0) {
     return CCOUP_V_PROJECT;
+  }
+  if (strcmp(path, "/query/module") == 0) {
+    return CCOUP_V_MODULES;
   }
   if (strcmp(path, "/query/failed") == 0) {
     return CCOUP_V_FAILED;

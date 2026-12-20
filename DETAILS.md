@@ -58,6 +58,10 @@ Other headers, such as a library's `<fuse3/fuse.h>`, must be included by hand an
 are kept. If there are none, names found nowhere are reported.
 
 All of these take `-D<name>[=<value>]` options for macros the project is compiled with.
+For `decls`, `deps`, `includes`, `promote` and `query`, they can be anywhere after the name
+of the command, and any other option is an error. Every word that starts with `-` is taken
+as an option, so a project or file with such a name is given as `./<name>`. When mounting,
+options follow the mountpoint, and others than `-D` are passed to FUSE.
 
 ## Project layout
 
@@ -94,14 +98,20 @@ Everything in the project is passed through read/write. Added on top:
     /query/with_dep/<name>.c     declarations with that name, and what they use
     /query/depends_on/<name>.c   declarations with that name, and what uses them
     /query/related_to/<name>.c   all of those
-    /src/<module>.c              all declarations in a module
-    /src.c                       all managed declarations
+    /query/module/<module>.c     all declarations in a module
+    /query/src.c                 all managed declarations
+    /src/<module>.c              the same as /query/module/<module>.c
+    /src.c                       the same as /query/src.c
     /query/failed/<id>/          what could not be saved, and why
 
 These are views: declarations from many files, each preceded by
 `// ccoup <module> <type> <name>`, for example `// ccoup demo function vec_push`.
-Saving one changes the declarations, see below. A view exists for every name, so the ones in
-`/query` are not listed. They are made anew whenever they are opened.
+Saving one changes the declarations, see below. Views are made anew whenever they are
+opened.
+
+Those of modules, and `src.c`, are listed. The others in `/query` are not, since there is
+one for every name. Finding the size of a view makes the whole view, so `ls -l /query` and
+tools that walk the mount, like `grep -r`, can take a while.
 
 A prefix matches in every namespace, ignoring case: `prefix/vec_.c` has `vec_push` but
 not `struct vec`; `prefix/vec.c` has both. The other queries want a whole name, in any
@@ -207,8 +217,8 @@ changed are written, and their `#include` lines are worked out again.
           return v->data[--v->len];
       }
 
-  The module can be left out of the marker where it is clear: in `/src/<module>.c`, or
-  if there is only one module.
+  The module can be left out of the marker where it is clear: in the view of
+  a module, or if there is only one module.
 - Removing a declaration from the view does nothing. Delete its files to delete it.
 - The exception is the declaration that a `depends_on` view is about: leaving that out
   removes it. So replacing a name everywhere in `depends_on/<name>.c`, markers included,

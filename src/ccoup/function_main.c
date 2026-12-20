@@ -32,6 +32,9 @@
  *                                      make an unmanaged declaration managed, or
  *                                      list those that can be
  *
+ * The options of these commands can be anywhere after their name. A project or file
+ * whose name starts with "-" is given as "./<name>".
+ *
  * Every real file and directory of the project is passed through as is.
  * Added on top are views of many declarations, which can be saved:
  *
@@ -39,8 +42,8 @@
  *   /query/with_dep/<name>.c     those with that name, and what they use
  *   /query/depends_on/<name>.c   those with that name, and what uses them
  *   /query/related_to/<name>.c   all of those
- *   /src/<module>.c              everything in a module
- *   /src.c                       everything managed
+ *   /query/module/<module>.c     everything in a module, also /src/<module>.c
+ *   /query/src.c                 everything managed, also /src.c
  *   /query/failed/<id>/          what could not be saved, and why
  *
  * "ccoup query" prints the same views: "prefix <prefix>", "depends_on <name>" and so
@@ -67,10 +70,9 @@ int main(int argc, char *argv[]) {
                                                                                            : NULL;
   int is_promote = !is_new && argc > 1 && strcmp(argv[1], "promote") == 0;
   int is_query = !is_new && argc > 1 && strcmp(argv[1], "query") == 0;
-  int is_src = is_query && argc > 3 && strcmp(argv[3], "src") == 0;
-  int has_name = is_promote && argc > 3 && argv[3][0] != '-';
-  int has_module = has_name && argc > 5 && argv[5][0] != '-';
-  int n = is_query ? (is_src ? 4 : 5) : is_promote ? (has_module ? 6 : has_name ? 5 : 3) : cmd ? 4 : 3, bad = argc < n;
+  int is_mount = !cmd && !is_promote && !is_query;
+  int n = is_mount ? 3 : 2, bad = argc < n; /* words, from here on without options */
+  const char *setting = NULL;
   ccoup_project_defines = calloc((size_t)argc + 1, sizeof *ccoup_project_defines);
   if (!ccoup_project_defines) {
     return 1;
@@ -78,14 +80,27 @@ int main(int argc, char *argv[]) {
   for (int i = n; i < argc; i++) {
     if (strncmp(argv[i], "-D", 2) == 0 && argv[i][2]) {
       ccoup_project_defines[ccoup_n_project_defines++] = argv[i] + 2;
-    } else if (cmd || is_promote || is_query) {
+    } else if (!is_mount && argv[i][0] == '-') {
       bad = 1;
+      if (is_query && !setting && strncmp(argv[i], "--", 2) == 0 && strcspn(argv[i] + 2, "=") > 0 &&
+          strchr(argv[i], '=')) {
+        setting = argv[i] + 2;
+      }
     } else {
-      argv[n++] = argv[i]; /* for FUSE */
+      argv[n++] = argv[i]; /* when mounting, for FUSE */
     }
   }
-  if (!cmd && !is_promote && !is_query && !bad) {
+  int is_src = is_query && n > 3 && strcmp(argv[3], "src") == 0;
+  int has_name = is_promote && n > 3;
+  int has_module = has_name && n > 5;
+  if (!is_mount) {
+    bad |= n != (is_query ? (is_src ? 4 : 5) : is_promote ? (has_module ? 6 : has_name ? 5 : 3) : 4);
+  } else if (!bad) {
     argv[argc = n] = NULL;
+  }
+  if (setting) {
+    fprintf(stderr, "there is no setting \"%.*s\"\n", (int)strcspn(setting, "="), setting);
+    return 2;
   }
   if (bad) {
     fprintf(stderr,
@@ -95,9 +110,10 @@ int main(int argc, char *argv[]) {
             "[-D<name>[=<value>]...]\n"
             "       %s query <project-dir> prefix|with_dep|depends_on|related_to|module <name> "
             "[-D<name>[=<value>]...]\n"
-            "       %s query <project-dir> src\n"
+            "       %s query <project-dir> src [-D<name>[=<value>]...]\n"
             "       %s promote <project-dir> [<type> <name> [<module>]] "
-            "[-D<name>[=<value>]...]\n",
+            "[-D<name>[=<value>]...]\n"
+            "The options of a command can be anywhere after its name.\n",
             argv[0], argv[0], argv[0], argv[0], argv[0]);
     return 2;
   }
