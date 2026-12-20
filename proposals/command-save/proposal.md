@@ -110,6 +110,31 @@ if it is empty, it is refused. Without a mount, it also checks that the query na
 `ccoup_virtual_kind` on the path made from it, as `ccoup_cmd_query` does. So a made-up query like
 `depends_on ../../x` leads nowhere. This is done after looking for the query by its hash.
 
+### Unmanaged files that do not parse
+
+Decided by the user after the first version of this was built: Ccoup neither shows nor saves an
+unmanaged file that its parser (MIR) can't parse. This holds for a mount too, also when a
+program writes a view itself.
+
+- **Shown.** A view has no declarations of such a file. Now it has those before the first syntax
+  error. The `// ccoup unparsed <file>` line stays, since without it nothing says that
+  declarations may be missing.
+- **Saved.** A save after which an unmanaged file that it changes would not parse is refused as
+  a whole (`EINVAL`), with the errors as the reason: the marker, the line and the message. Now it
+  is saved. The file is checked as it will be after the save, together with everything else that
+  the save changes, such as a new typedef in a managed header.
+
+"Can't parse" means a syntax error, or an `#include` that isn't found: such a file isn't shown
+now either. An undeclared name or a wrong type is not a syntax error.
+
+Without this, a syntax error hides undeclared names in the rest of the file, and a save looks
+right although its code is not. Now every unmanaged file that can be saved can be checked
+for names.
+
+Managed code with a syntax error is still shown and saved: each declaration has its own file, so
+the error hides nothing else. Valid C that MIR doesn't know can't be saved through a view in an
+unmanaged file; change the file itself for that.
+
 ### Output
 
 One line for each file, as `ccoup promote` prints them, including files where only
@@ -125,9 +150,14 @@ the same, such as a header whose prototype didn't change, so printing the plan a
 does is not enough. In a mount, a save that brings back a removed declaration writes files
 twice (`ccoup_restore_removed`, then the rest); the report covers both.
 
-Then one for each error in the saved code, which is saved anyway:
+Then one for each error in the declarations that were changed, which are saved anyway:
 
     error demo function vec_push: line 4: ...
+    error unmanaged function um.c:1-um.c:1: line 1: nothing declares nope
+
+For managed code, these are syntax errors and undeclared names. For unmanaged code, they are
+undeclared names, also if they were there before the save. Those in declarations that the
+save didn't change are not told.
 
 | | stdout | stderr | status |
 |---|---|---|---|
@@ -139,9 +169,13 @@ Then one for each error in the saved code, which is saved anyway:
 | called wrongly, or `<file>` can't be read | | why | 2 |
 
 For an id that a mount has forgotten, the view printed is that of the query in the first line, which is
-not the original one if a name was replaced there. The reason says which query it is.
+not the original one if a name was replaced there. Whenever a view is printed, stderr says which
+query it is.
 
-A refused save changes nothing. (One case in a mount does now: a save that brings back a
+If a mount saved the view but its report can't be read, stderr says so and the status is 0.
+
+A refused save changes nothing. So if a write to a view in a mount fails, for example because the
+text is over 64 MB, closing the file doesn't save the part that was received, as it does now. (One case in a mount does now: a save that brings back a
 removed declaration and is then refused. That is fixed in `save-preview`, not here.)
 
 Without a mount, the `error` lines are the only notice of errors: the next `ccoup query` doesn't
@@ -171,7 +205,10 @@ has to be printed again, and where errors are shown.
 4. The report has exactly the files that are different afterwards, each with the right one
    of `changed`, `new` and `deleted`. A changed body of a function doesn't list its header. In a
    mount, bringing back a removed declaration lists its files. Saving an unchanged view prints nothing.
-5. Code with an error is saved, with an `error` line that names its marker, and status 0.
+5. Managed code with a syntax error or an undeclared name, and unmanaged code with an undeclared
+   name, is saved, with an `error` line that names its marker, and status 0. In unmanaged code,
+   an undeclared name is told each time its declaration is changed, and one in a declaration
+   that is not changed is not told. Correct code gets no `error` line.
 6. After a file of the view has changed, `save` exits with 1, changes no file, and prints the
    current view. That view can be changed and saved. A content id that was refused as stale
    works again when the files are put back.
@@ -194,6 +231,14 @@ has to be printed again, and where errors are shown.
     and the old first line (`tests/cache.sh`) change with this.
 13. Of several saves that change the same body in different ways from one printed view at
     the same time, without a mount, exactly one succeeds.
+14. A view has no declarations of an unmanaged file with a syntax error, also not those before
+    the error, but has its `// ccoup unparsed` line. After the file is repaired, they are back.
+15. A save that puts a syntax error in an unmanaged file is refused, with and without a mount, and
+    also by writing to the mount: status 1 (`EINVAL` when writing), a reason that names the marker
+    and the error, and no file changed, also not by correct changes in the same save. So is a save
+    that removes a typedef which the rest of its file needs. The same view with the error repaired
+    is saved. A save that changes a managed typedef, and unmanaged code that is only right with
+    that change, is not refused.
 
 ## Not included
 
@@ -201,6 +246,10 @@ has to be printed again, and where errors are shown.
 - Saving a view in a mount that was printed without one.
 - Saving a diff. `ccoup query`, `patch` and `ccoup save` together do that.
 - Checking a save without doing it: proposal `save-preview`.
+- A list of the files that could not be parsed, with their errors, such as `/query/errors`. That
+  is for another proposal. Until then, `ccoup decls <project> <file>` can be used on a file.
+- Unmanaged files that a save doesn't change, but that no longer parse because of it, for example
+  because they include a header that it changed. They are no longer shown then.
 
 ## Open questions
 
