@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdlib.h>
 #include "ccoup/global_ccoup_project_path.h"
+#include "ccoup/global_ccoup_root_fd.h"
 #include "ccoup/struct_ccoup_buf.h"
 #include "ccoup/struct_ccoup_change_list.h"
 #include "ccoup/struct_ccoup_edit.h"
@@ -58,7 +59,7 @@ static int ccoup_restore_removed(struct ccoup_view *v, const struct ccoup_view *
     rc = ccoup_note_files(before, &plan);
   }
   if (!rc) {
-    rc = ccoup_apply_changes(&plan);
+    rc = ccoup_apply_changes(ccoup_root_fd, &plan);
   }
   for (size_t i = 0; !rc && i < v->n_blocks; i++) {
     struct ccoup_view_block *b = &v->blocks[i];

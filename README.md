@@ -50,16 +50,20 @@ Edit a view and save it to change the code:
 - **Add** a declaration by writing it below a new `// ccoup <module> <type> <name>` line.
 - **Rename** one by changing its name in the code. To rename its uses too, replace the
   name everywhere in its `depends_on` view. Macros and hand-written prototypes in
-  unmanaged code are not shown there, so check those yourself.
+  unmanaged code are not shown there, so check those yourself. If one of them needs an
+  unmanaged typedef, renaming that is refused: change the file itself.
 - **Move** one by changing the module in its line.
 - **Remove** one by deleting it from its own `depends_on` view. Anything else that is
   missing from a view is left alone.
 
-Code with errors is saved, and the errors are shown in the view. (Those in unmanaged code,
-and all of them without a mount, are only told by `ccoup save`.) A save that makes no sense,
-or whose files have changed since the view was read, is refused as a whole.
-`/query/failed/<id>/` then has the `reason`, and `base.c`, `yours.c` and `current.c` for a
-three-way merge.
+Managed code with errors is saved, and the errors are shown in the view. (Without a mount,
+only `ccoup save` tells them.) Unmanaged files with a syntax error are neither shown nor saved;
+a view has a line `// ccoup unparsed <file>` for those that contain its name. Names that nothing
+declares are no reason to refuse unmanaged code, but only `ccoup save` tells them.
+
+A save that makes no sense, or whose files have changed since the view was read, is refused
+as a whole. `/query/failed/<id>/` then has the `reason`, and `base.c`, `yours.c` and
+`current.c` for a three-way merge.
 
 Editors have to write to the file itself, as Vim and nano do. For Kakoune, source
 `tools/ccoup.kak`: it shows refused saves and adds `:ccoup-merge`.
@@ -83,14 +87,14 @@ Editors have to write to the file itself, as Vim and nano do. For Kakoune, sourc
 `save` prints the files that changed and the errors in the code, or why it was refused. If
 the files have changed since the view was printed, it prints the view as it is now. Without
 a mount, the view has to be printed again after every save that changes it. One printed
-before mounting cannot be saved in the mount. Not every error in unmanaged code can be told,
-see [DETAILS.md](DETAILS.md#from-the-command-line).
+before mounting cannot be saved in the mount.
 
 Without a mount, they use `.ccoup-cache.db`, where Ccoup keeps what it found in files. That can
 be deleted at any time, and should not be committed.
 
 All take `-D<name>[=<value>]` for the macros a project is compiled with, anywhere after
-the name of the command. Headers of other libraries have to be included by hand, and are
+the name of the command. Without one that it needs, an unmanaged file can have a syntax
+error, and is left out then. Headers of other libraries have to be included by hand, and are
 kept.
 
 ## License

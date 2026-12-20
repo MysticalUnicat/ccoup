@@ -12,6 +12,7 @@
 #include "function_ccoup_append_unmanaged.h"
 #include "function_ccoup_buf_add.h"
 #include "function_ccoup_buf_printf.h"
+#include "function_ccoup_drop_unparsed.h"
 #include "function_ccoup_free_graph.h"
 #include "function_ccoup_load_graph.h"
 #include "function_ccoup_pick_nodes.h"
@@ -22,6 +23,7 @@ static int ccoup_render_view(struct ccoup_view *v) {
   const struct ccoup_node *last = NULL;
   int rc = ccoup_load_graph(&g, !strcmp(v->query, "src") || !strncmp(v->query, "module ", 7));
   if (!rc) {
+    ccoup_drop_unparsed(&g);
     rc = ccoup_pick_nodes(&g, v->query);
   }
   for (size_t i = 0; !rc && i < g.n; i++) {

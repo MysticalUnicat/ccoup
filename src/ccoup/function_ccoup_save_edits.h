@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
+#include "ccoup/global_ccoup_root_fd.h"
 #include "ccoup/struct_ccoup_buf.h"
 #include "ccoup/struct_ccoup_change_list.h"
 #include "ccoup/struct_ccoup_edit.h"
@@ -14,8 +15,8 @@
 #include "function_ccoup_buf_printf.h"
 #include "function_ccoup_buf_str.h"
 #include "function_ccoup_change_set.h"
-#include "function_ccoup_check_edits.h"
 #include "function_ccoup_check_files.h"
+#include "function_ccoup_check_unmanaged.h"
 #include "function_ccoup_find_block.h"
 #include "function_ccoup_find_moved.h"
 #include "function_ccoup_free_blocks.h"
@@ -25,7 +26,6 @@
 #include "function_ccoup_note_files.h"
 #include "function_ccoup_plan_managed.h"
 #include "function_ccoup_plan_unmanaged.h"
-#include "function_ccoup_report_errors.h"
 #include "function_ccoup_restore_removed.h"
 #include "function_ccoup_set_save_error.h"
 #include "function_ccoup_split_view.h"
@@ -35,7 +35,7 @@ static int ccoup_save_edits(struct ccoup_view *v, const char *text, size_t len, 
   struct ccoup_view new = {0};
   struct ccoup_change_list plan = {0}, plan_u = {0}, before = {0};
   struct ccoup_edit *managed = NULL, *unmanaged = NULL;
-  struct ccoup_buf *errors = NULL, *errors_u = NULL, report = {0};
+  struct ccoup_buf *errors = NULL, errors_u = {0}, report = {0};
   size_t n_managed = 0, n_unmanaged = 0, n_removed = 0;
   int rc = ccoup_check_files(v, reason);
   if (!rc) {
@@ -46,7 +46,7 @@ static int ccoup_save_edits(struct ccoup_view *v, const char *text, size_t len, 
   }
   size_t n_max = new.n_blocks + v->n_blocks + 1;
   if (!rc && (!(managed = calloc(n_max, sizeof *managed)) || !(unmanaged = calloc(n_max, sizeof *unmanaged)) ||
-              !(errors = calloc(n_max, sizeof *errors)) || !(errors_u = calloc(n_max, sizeof *errors_u)))) {
+              !(errors = calloc(n_max, sizeof *errors)))) {
     rc = -ENOMEM;
   }
   for (size_t i = 0; !rc && i < new.n_blocks; i++) {
@@ -94,11 +94,14 @@ static int ccoup_save_edits(struct ccoup_view *v, const char *text, size_t len, 
   for (size_t i = 0; !rc && i < plan_u.n; i++) {
     rc = ccoup_change_set(&plan, plan_u.v[i].path, plan_u.v[i].text);
   }
+  if (!rc && n_unmanaged) {
+    rc = ccoup_check_unmanaged(managed, n_managed, unmanaged, n_unmanaged, &plan, &errors_u, reason);
+  }
   if (!rc) {
     rc = ccoup_note_files(&before, &plan);
   }
   if (!rc) {
-    rc = ccoup_apply_changes(&plan);
+    rc = ccoup_apply_changes(ccoup_root_fd, &plan);
   }
   for (size_t i = 0; !rc && i < n_managed; i++) {
     rc = ccoup_set_save_error(managed[i].path, errors[i].len ? errors[i].data : "");
@@ -117,17 +120,20 @@ static int ccoup_save_edits(struct ccoup_view *v, const char *text, size_t len, 
     rc = ccoup_move_view(v, managed, n_managed, unmanaged, n_unmanaged);
   }
   if (!rc) {
-    ccoup_check_edits(v, unmanaged, n_unmanaged, errors_u);
     rc = ccoup_buf_str(&report, "");
   }
   if (!rc) {
     rc = ccoup_append_report(&report, &before);
   }
   for (size_t i = 0; !rc && i < n_managed; i++) {
-    rc = ccoup_report_errors(&report, managed[i].marker, &errors[i]);
+    for (const char *s = errors[i].len ? errors[i].data : ""; !rc && *s; s += *s == '\n') {
+      size_t n = strcspn(s, "\n");
+      rc = ccoup_buf_printf(&report, "error %s: %.*s\n", managed[i].marker, (int)n, s);
+      s += n;
+    }
   }
-  for (size_t i = 0; !rc && i < n_unmanaged; i++) {
-    rc = ccoup_report_errors(&report, unmanaged[i].marker, &errors_u[i]);
+  if (!rc && errors_u.len) {
+    rc = ccoup_buf_str(&report, errors_u.data);
   }
   if (!rc) {
     free(v->report);
@@ -138,11 +144,8 @@ static int ccoup_save_edits(struct ccoup_view *v, const char *text, size_t len, 
   for (size_t i = 0; i < n_managed && errors; i++) {
     free(errors[i].data);
   }
-  for (size_t i = 0; i < n_unmanaged && errors_u; i++) {
-    free(errors_u[i].data);
-  }
   free(errors);
-  free(errors_u);
+  free(errors_u.data);
   free(managed);
   free(unmanaged);
   ccoup_free_change_list(&plan);

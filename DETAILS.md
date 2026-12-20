@@ -133,8 +133,17 @@ place (relative to `src/unmanaged/`) instead of a name:
     // ccoup unmanaged function hello.c:3-hello.c:3
 
 Managed files are trusted to hold what their name says; unmanaged ones are
-parsed with MIR. One that cannot be fully parsed but contains the prefix or name
-somewhere is mentioned as `// ccoup unparsed <file>`, since declarations may be missing.
+parsed with MIR. If there is a syntax error in one or in a header that it includes, or a header
+is not found, nothing in the file is shown. It is mentioned as `// ccoup unparsed <file>` if it
+contains the prefix or name somewhere. (So if `foo` uses something in such a file, but the file
+does not contain `foo`, `with_dep/foo.c` lacks it without saying so.) This also goes for:
+
+- valid C that MIR does not know
+- files that are only valid where they are included, like a header that needs a typedef from
+  elsewhere
+- files that need a `-D` option that was not given
+
+Change such files themselves. `ccoup decls <project-dir> <file>` tells what is wrong with one.
 
 Functions and globals appear once, as their definition in `src/<module>/`; their
 forward declarations in `include/` are never shown. `#include` lines, `#pragma once`
@@ -200,7 +209,8 @@ times as when it was parsed. It is made again if it is damaged or from another b
 Ccoup, so it can be deleted at any time.
 
 It is for one set of `-D` options. Without any, `query` and `save` use those that it was made
-with; with others, they make it again. `promote` and `includes` do without it if theirs differ.
+with; with others, they make it again. Which unmanaged files can be parsed, and so shown and
+saved, can depend on them. `promote` and `includes` do without it if theirs differ.
 
 ## Saving a view
 
@@ -228,18 +238,32 @@ changed are written, and their `#include` lines are worked out again.
   removes it. So replacing a name everywhere in `depends_on/<name>.c`, markers included,
   renames it. If it is in a later save of the same view, it is put back as it was.
 - Unmanaged code replaces the lines it was read from.
-- Code with errors is saved too, and keeps the `#include` lines it had. The errors
+- Managed code with errors is saved too, and keeps the `#include` lines it had. The errors
   are in the view the next time it is read, as `// ccoup error` lines, which are
   never saved. Without a mount, only the output of `ccoup save` has them.
-- Errors in unmanaged code are not shown in the view, which may only say `// ccoup
-  unparsed <file>` then. They are in the output of `ccoup save`, and in
-  `/query/saved/<id>/report`.
+- An unmanaged file is not saved with a syntax error, see below. Names that nothing declares
+  are, and are only told by `ccoup save` and in `/query/saved/<id>/report`.
 
 A save is refused as a whole, and changes nothing, if it makes no sense: two
 definitions below one marker, for example, or a name that is already taken.
 
+It is also refused if an unmanaged file that it changes would have a syntax error then, or a
+header that the file includes. The file is checked with everything else that the save changes.
+The reason tells where the error is: below which marker, or else in which file, with the line as
+it would be in the new file:
+
+    unmanaged function um.c:6-um.c:6: line 6: syntax error on ; (expected '<statement>'):
+    src/unmanaged/um.c: line 7: syntax error on int (expected '<statement>'):
+
+Unmanaged files that a save does not change are not checked. If it breaks one, for example by
+changing a header, that is no longer shown.
+
 A rename still misses what a view does not show: macros, and prototypes written by hand
-in unmanaged files.
+in unmanaged files. If one of those uses an unmanaged typedef, renaming that everywhere would
+leave a syntax error, so it is refused: change the file itself. An `#include` that was written
+by hand in unmanaged code stays as it is, too. If its header is gone after the save, the file
+is saved but cannot be checked, which is told as an error, and it is not shown until the
+`#include` is changed in the file.
 
 ### More than one view
 
@@ -277,19 +301,16 @@ rules. It prints each file that is different afterwards, and the errors in the c
     error demo function vec_push: line 6: syntax error on ; (expected '<statement>'):
     error demo function vec_push: line 2: unfinished compound statement
 
-The errors are those in the syntax, and names that nothing declares; types are not checked.
-Line numbers are those in the file. In unmanaged code:
+Those are errors in the declarations that the save changed. Line numbers are those in the file,
+and types are not checked. In managed code, they are syntax errors and names that nothing
+declares. In unmanaged code, where a syntax error makes the save refused, they are:
 
-- Errors in the declarations that the save changed are told, also if they were there before.
-  Those in other code are not. Only a syntax error that comes from a changed declaration but
-  shows further down, like a missing `}`, is told as one of that declaration. Other code that
-  uses something that was removed or renamed is not checked.
-- A name that Ccoup cannot know, such as a macro from the `Makefile` that is not given with
-  `-D`, is told every time that code which uses it is changed.
-- Names are only told if there is no syntax error anywhere in the file or its headers, as the
-  parser gives none then. So repair the syntax first.
-- If the file or its headers `#include` something that Ccoup cannot find, nothing is told:
-  the rest is not parsed then.
+- names that nothing declares, also if that was so before. A name that Ccoup cannot know, such
+  as a macro from the `Makefile` that is not given with `-D`, is told every time that code which
+  uses it is changed.
+- an `#include` that is not found, with the file that could not be checked because of it:
+
+      error src/unmanaged/user.c: line 2: demo/function_vec_push.h is gone, so this file was not checked
 
 The status is 0 if the view was saved, also with errors in the code or if there was nothing
 to change. It is 1 if the save was refused, and 2 if the command was called wrongly or the

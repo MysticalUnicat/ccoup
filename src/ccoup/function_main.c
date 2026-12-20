@@ -58,7 +58,7 @@
  * namespace is struct, enum, function, global or typedef. Declarations are
  * found in the directories of include/ and src/, one for each module. Their file
  * names are trusted; files under src/unmanaged/ are parsed to find what they
- * define.
+ * define. Views leave out those with a syntax error, and saving one is refused.
  */
 int main(int argc, char *argv[]) {
   int is_new = argc > 1 && strcmp(argv[1], "new") == 0;
