@@ -113,6 +113,10 @@ report() { # report <what> <lines>: exactly these
     printf '%s\n' "$2" | sort > "$work/want_report"
     sort "$work/out" | diff -u "$work/want_report" - || fail "$1: another report"
 }
+report_changed() { # report_changed <what> <file>: only that, next to any errors
+    saved "$1"
+    [ "$(grep -v '^error ' "$work/out")" = "changed $2" ] || fail "$1: another report"
+}
 refused() { # refused <what> [<pattern in the reason>]
     [ $status -eq 1 ] || fail "$1: status $status"
     [ -s "$work/err" ] || fail "$1: no reason"
@@ -252,6 +256,24 @@ deleted src/demo/function_vec_pop.c'
     grep -q '^changed src/demo/function_vec_push.c$' "$work/out" || fail "no report next to an error"
     grep -q '^error demo function vec_push: line [0-9]*: .' "$work/out" || fail "error not told"
     grep '^error ' "$work/out" | grep -qv '^error demo function vec_push: ' && fail "error for something else"
+
+    # So is unmanaged code. These edits keep the number of lines, and so the markers.
+    start
+    q depends_on um_twice
+    edit 's/x \* 2/x * /'; save
+    report_changed "unmanaged code with an error" src/unmanaged/um.c
+    grep -q 'return x \* ;' "$p/src/unmanaged/um.c" || fail "unmanaged code with an error not saved"
+    grep -q '^error unmanaged function um.c:6-um.c:6: .' "$work/out" || fail "error in unmanaged code not told"
+    start
+    q depends_on um_twice
+    edit 's/x \* 2/x + x/; s/um_twice(2)/um_twice(2) + /'; save # the second one is wrong
+    report_changed "unmanaged code, right and wrong" src/unmanaged/um.c
+    grep -q '^error unmanaged function um.c:7-um.c:7: .' "$work/out" || fail "error next to correct unmanaged code not told"
+    grep '^error ' "$work/out" | grep -qv '^error unmanaged function um.c:7-um.c:7: ' && fail "error for correct unmanaged code"
+    start
+    q depends_on um_twice
+    edit 's/x \* 2/x + x/'; save
+    report "correct unmanaged code" 'changed src/unmanaged/um.c'
 
     # A file has changed since. What is printed then can be saved.
     start
