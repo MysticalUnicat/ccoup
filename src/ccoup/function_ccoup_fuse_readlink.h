@@ -14,7 +14,7 @@
 #include "function_ccoup_virtual_kind.h"
 static int ccoup_fuse_readlink(const char *path, char *out, size_t size) {
   char rest[NAME_MAX + 1], id[64];
-  if (ccoup_virtual_kind(path, rest, sizeof rest) == CCOUP_V_PROJECT && ccoup_project_id(id)) {
+  if (ccoup_virtual_kind(path, rest, sizeof rest, NULL) == CCOUP_V_PROJECT && ccoup_project_id(id)) {
     snprintf(out, size, "%s", id);
     return 0;
   }

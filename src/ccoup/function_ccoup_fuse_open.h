@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include "ccoup/enum_ccoup_vkind.h"
 #include "ccoup/global_ccoup_root_fd.h"
+#include "ccoup/struct_ccoup_settings.h"
 #include "ccoup/struct_ccoup_view_handle.h"
 #include "function_ccoup_is_own_request.h"
 #include "function_ccoup_is_virtual.h"
@@ -19,7 +20,8 @@
 #include "function_ccoup_virtual_kind.h"
 static int ccoup_fuse_open(const char *path, struct fuse_file_info *fi) {
   char name[NAME_MAX + 1];
-  enum ccoup_vkind kind = ccoup_virtual_kind(path, name, sizeof name);
+  struct ccoup_settings settings;
+  enum ccoup_vkind kind = ccoup_virtual_kind(path, name, sizeof name, &settings);
   if (kind == CCOUP_V_NONE && !ccoup_is_virtual(path)) {
     return ccoup_open_real(openat(ccoup_root_fd, ccoup_rel(path), fi->flags & ~O_CREAT), fi);
   }
@@ -45,7 +47,7 @@ static int ccoup_fuse_open(const char *path, struct fuse_file_info *fi) {
   int rc = kind == CCOUP_V_FAILED_FILE            ? ccoup_read_failed(name, &h->b, 1)
            : kind == CCOUP_V_SAVED_FILE           ? ccoup_read_saved(name, &h->b)
            : is_writable && (fi->flags & O_TRUNC) ? 0
-                                                  : ccoup_open_view(name, &h->b);
+                                                  : ccoup_open_view(name, &settings, &h->b);
   if (rc) {
     free(h->b.data);
     free(h);

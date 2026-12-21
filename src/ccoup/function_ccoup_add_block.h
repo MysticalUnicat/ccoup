@@ -18,14 +18,18 @@ static int ccoup_add_block(struct ccoup_view *v, const struct ccoup_view_block *
     .first = b->first,
     .last = b->last,
     .is_target = b->is_target,
+    .level = b->level,
+    .key = b->key,
+    .shown = b->shown ? strdup(b->shown) : NULL,
   };
   if (!c.marker || !c.text || (b->type && !c.type) || (b->name && !c.name) || (b->path && !c.path) ||
-      !ccoup_grow((void **)&v->blocks, v->n_blocks, &v->cap_blocks, sizeof c)) {
+      (b->shown && !c.shown) || !ccoup_grow((void **)&v->blocks, v->n_blocks, &v->cap_blocks, sizeof c)) {
     free(c.marker);
     free(c.text);
     free(c.type);
     free(c.name);
     free(c.path);
+    free(c.shown);
     return -ENOMEM;
   }
   v->blocks[v->n_blocks++] = c;

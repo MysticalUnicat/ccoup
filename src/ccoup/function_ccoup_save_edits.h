@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
+#include "ccoup/enum_ccoup_level.h"
 #include "ccoup/global_ccoup_root_fd.h"
 #include "ccoup/struct_ccoup_buf.h"
 #include "ccoup/struct_ccoup_change_list.h"
@@ -16,6 +17,7 @@
 #include "function_ccoup_buf_str.h"
 #include "function_ccoup_change_set.h"
 #include "function_ccoup_check_files.h"
+#include "function_ccoup_check_levels.h"
 #include "function_ccoup_check_unmanaged.h"
 #include "function_ccoup_find_block.h"
 #include "function_ccoup_find_moved.h"
@@ -41,6 +43,10 @@ static int ccoup_save_edits(struct ccoup_view *v, const char *text, size_t len, 
   if (!rc) {
     rc = ccoup_split_view(&new, v, text, len, reason);
   }
+  /* Before anything is written, also by bringing back what was removed. */
+  if (!rc) {
+    rc = ccoup_check_levels(v, &new, reason);
+  }
   if (!rc) {
     rc = ccoup_restore_removed(v, &new, &before, reason);
   }
@@ -52,8 +58,8 @@ static int ccoup_save_edits(struct ccoup_view *v, const char *text, size_t len, 
   for (size_t i = 0; !rc && i < new.n_blocks; i++) {
     struct ccoup_view_block *b = &new.blocks[i];
     struct ccoup_view_block *old = ccoup_find_block(v, b->marker);
-    if (old && strcmp(old->text, b->text) == 0) {
-      continue;
+    if (old && (old->level != CCOUP_FULL || strcmp(old->text, b->text) == 0)) {
+      continue; /* what is not shown in full is as it was */
     }
     int is_managed = strncmp(b->marker, "unmanaged ", 10) != 0;
     if (!old && is_managed) {
@@ -72,10 +78,10 @@ static int ccoup_save_edits(struct ccoup_view *v, const char *text, size_t len, 
     *e = (struct ccoup_edit){.old = old, .marker = b->marker, .text = b->text};
   }
   /* Declarations that are missing from the text are left alone, except for those
-   * that a view is about. */
+   * that a view is about and shows in full. */
   for (size_t i = 0; !rc && i < v->n_blocks; i++) {
     struct ccoup_view_block *b = &v->blocks[i];
-    int is_gone = b->is_target && ccoup_is_gone(b, &new);
+    int is_gone = b->is_target && b->level == CCOUP_FULL && ccoup_is_gone(b, &new);
     for (size_t j = 0; j < n_managed; j++) {
       is_gone &= managed[j].old != b;
     }

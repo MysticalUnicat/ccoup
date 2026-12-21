@@ -8,6 +8,7 @@
 #include <string.h>
 #include "ccoup/global_ccoup_query_lock.h"
 #include "ccoup/struct_ccoup_buf.h"
+#include "ccoup/struct_ccoup_settings.h"
 #include "ccoup/struct_ccoup_view.h"
 #include "function_ccoup_buf_add.h"
 #include "function_ccoup_buf_printf.h"
@@ -20,6 +21,7 @@
 /* Save the text of a view, or only find out if its files have changed. */
 static int ccoup_save_view(const struct ccoup_buf *text, int only_check) {
   char id[9] = "", query[NAME_MAX + 1];
+  struct ccoup_settings settings;
   struct ccoup_buf reason = {0};
   int rc;
   if (only_check && !memchr(text->data, '\n', text->len)) {
@@ -27,7 +29,7 @@ static int ccoup_save_view(const struct ccoup_buf *text, int only_check) {
   }
   pthread_mutex_lock(&ccoup_query_lock);
   struct ccoup_view *v = NULL;
-  if (!ccoup_read_view_id(text, id, query)) {
+  if (!ccoup_read_view_id(text, id, query, &settings, NULL)) {
     id[0] = '\0';
     ccoup_buf_printf(&reason, "the first line is not that of a view, "
                               "\"// ccoup view <id>: <query>\"\n");
@@ -44,7 +46,7 @@ static int ccoup_save_view(const struct ccoup_buf *text, int only_check) {
     if (!reason.len) {
       ccoup_buf_printf(&reason, "%s\n", strerror(-rc));
     }
-    ccoup_refuse_save(id, query, text, reason.data ? reason.data : "");
+    ccoup_refuse_save(id, query, &settings, text, reason.data ? reason.data : "");
   } else if (!only_check) {
     struct ccoup_buf copy = {0};
     rc = ccoup_buf_add(&copy, text->data, text->len);

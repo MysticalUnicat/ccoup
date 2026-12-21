@@ -45,16 +45,27 @@ Each declaration follows a line that says what it is:
     // ccoup demo function vec_push
     // ccoup unmanaged function hello.c:3-hello.c:3
 
+Settings choose how much of each declaration a view shows: `full`, the default, `signature`
+(its comment and prototype, `extern` declaration or `struct <name>;`) or `marker` (only that
+line). `targets` are what a view is about, and everything in `prefix`, `module` and `src`;
+`users` use a target, `uses` are used by one, and `detail` is both. They are directories
+below `/query`, in any order:
+
+    cat /query/users=signature/depends_on/vec_push.c
+    cat /query/targets=signature/uses=marker/with_dep/vec_push.c
+
 Edit a view and save it to change the code:
 
 - **Add** a declaration by writing it below a new `// ccoup <module> <type> <name>` line.
 - **Rename** one by changing its name in the code. To rename its uses too, replace the
-  name everywhere in its `depends_on` view. Macros and hand-written prototypes in
-  unmanaged code are not shown there, so check those yourself. If one of them needs an
-  unmanaged typedef, renaming that is refused: change the file itself.
+  name everywhere in its `depends_on` view, with `users=full`. Macros and hand-written
+  prototypes in unmanaged code are not shown there, so check those yourself. If one of them
+  needs an unmanaged typedef, renaming that is refused: change the file itself.
 - **Move** one by changing the module in its line.
 - **Remove** one by deleting it from its own `depends_on` view. Anything else that is
   missing from a view is left alone.
+- Only what is shown in `full` can be changed. The rest has its level after its line, and can
+  stay as it is or be left out, which never changes, moves or removes it.
 
 Managed code with errors is saved, and the errors are shown in the view. (Without a mount,
 only `ccoup save` tells them.) Unmanaged files with a syntax error are neither shown nor saved;
@@ -72,6 +83,7 @@ Editors have to write to the file itself, as Vim and nano do. For Kakoune, sourc
 
     ./ccoup query <project> depends_on <name>           # print a view
     ./ccoup query <project> src                         # or prefix, with_dep, module …
+    ./ccoup query <project> src --targets=signature     # with settings
     ./ccoup save <project> [<file>]                     # save one, or from standard input
     ./ccoup promote <project>                           # unmanaged code that can be managed
     ./ccoup promote <project> <type> <name> [<module>]  # move it to a module

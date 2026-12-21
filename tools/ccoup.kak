@@ -40,6 +40,6 @@ the changes in this buffer into the current code. Check the result, then write i
     echo 'ccoup: merged; look for <<<<<<<, then write'
 }
 
-hook -group ccoup global BufWritePost .*/(query/\w+/[^/]+|src/[^/]+|src)\.c %{
+hook -group ccoup global BufWritePost .*/(query/(\w+=\w+/)*(\w+/[^/]+|src)|src/[^/]+|src)\.c %{
     try %{ ccoup-check } # not a view, if that fails
 }

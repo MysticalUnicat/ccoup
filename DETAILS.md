@@ -152,6 +152,65 @@ keep them.
 
 See `example/demo` for a small sample project.
 
+## How much a view shows
+
+Most questions about code are answered by which declarations are involved and how they are
+called, not by their bodies. Settings choose how much of each declaration a view shows. In
+the mount they are directories in `/query`, before the query and in any order; `ccoup query`
+takes them as options:
+
+    cat /query/users=signature/depends_on/vec_push.c
+    cat /query/targets=signature/src.c
+    cat /query/uses=marker/users=signature/related_to/vec_push.c
+    ./ccoup query example/demo depends_on vec_push --users=signature
+
+| Setting | For | Default |
+|---|---|---|
+| `targets` | what has the name asked for in `with_dep`, `depends_on` and `related_to`; everything in `prefix`, `module` and `src` | `full` |
+| `users` | what uses a target | `full` |
+| `uses` | what a target uses | `full` |
+| `detail` | `users` and `uses`, unless they are given themselves | `full` |
+
+Each takes one of these levels:
+
+| Level | Shows |
+|---|---|
+| `full` | all of it, as without settings |
+| `signature` | the comment above it, if `full` shows that, and its signature |
+| `marker` | only its `// ccoup` line |
+
+| Declaration | Signature |
+|---|---|
+| function | its prototype, ending in `;` |
+| global | its `extern` declaration; for a static one, its declaration without the value |
+| struct, union | `struct <name>;`, `union <name>;` |
+| enum, typedef | all of it |
+
+A declaration that is more than one of these, like a function that uses a target and is used
+by one, has the most detailed level of them. Using itself does not count, nor does a use within
+the same lines of unmanaged code, as in `typedef struct s { ... } t;`. Lines like that, which
+declare more than one thing, are shown at their level with all of their text, and so is
+managed code with an error before its body or value. An error in a body does not matter.
+`// ccoup error` lines are only shown in full.
+
+A declaration that is not shown in full has its level after its marker:
+
+    // ccoup view 1a2b3c4d: depends_on vec_push; users=signature (4 declarations)
+
+    // ccoup demo function main signature
+    /* The program. */
+    int main(void);
+
+    // ccoup demo function vec_push
+    void vec_push(struct vec *v, int x)
+    ...
+
+The first line has the settings that are not the default, as `targets`, `users` and `uses`,
+in that order. A setting for something a query does not have, like `users` for `with_dep`,
+changes nothing else. Settings directories have the query types, `module` and `src.c`, but
+not `failed` and `saved`; they are not listed in `/query`. A setting that does not exist, or
+one given twice, is no path in the mount, and makes `ccoup query` exit with status 2.
+
 ## Promoting unmanaged code
 
 `ccoup promote <project-dir>` lists the declarations in `src/unmanaged/` that can be
@@ -237,6 +296,13 @@ changed are written, and their `#include` lines are worked out again.
 - The exception is the declaration that a `depends_on` view is about: leaving that out
   removes it. So replacing a name everywhere in `depends_on/<name>.c`, markers included,
   renames it. If it is in a later save of the same view, it is put back as it was.
+- Only what a view shows in full can be changed. The rest may stay as it is, or be left out,
+  which never removes or moves it, also when it is the declaration that a `depends_on` view is
+  about. A save is refused if such a declaration is different, has another level after its
+  marker or none, or if a declaration in full or a new one has a level.
+- So renaming everywhere also renames the uses only in a view with `users=full`. With
+  `users=signature`, the bodies that use the name are not there, and are not changed; a save
+  that changes the name in a signature is refused.
 - Unmanaged code replaces the lines it was read from.
 - Managed code with errors is saved too, and keeps the `#include` lines it had. The errors
   are in the view the next time it is read, as `// ccoup error` lines, which are
@@ -321,8 +387,9 @@ saved.
 If the project is mounted, the view is saved there. The mount keeps what the last save of
 each view did in `/query/saved/<id>/report`, also for views that were saved by writing to them.
 
-Without a mount, nothing remembers a view. So its id is made from its query, the `-D`
-options, its files and its declarations, and the first line ends with a hash of the query:
+Without a mount, nothing remembers a view. So its id is made from its query and settings, the
+`-D` options, its files and its declarations, and the first line ends with a hash of the query
+without the settings:
 
     // ccoup view 1a2b3c4d: depends_on vec_push (2 declarations), not mounted 9e01f7aa
 
@@ -333,6 +400,9 @@ To save it, Ccoup makes the view again, and refuses the save if the id is not th
 - A new declaration that belongs in the view makes it old, too.
 - It works again when the files are as they were.
 - The errors are only told by the save, not by the next `ccoup query`.
+- The view is made with the settings in its first line. Changing them makes it old; one that
+  does not exist is refused, also when a rename replaced a level, like a function called
+  `signature`.
 
 If the query in the first line does not fit the hash, because a name was replaced everywhere,
 Ccoup looks for the name that does. It does not find a prefix in other case than the names

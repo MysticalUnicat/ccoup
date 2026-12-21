@@ -9,6 +9,8 @@
 #include "ccoup/global_ccoup_fuse_ops.h"
 #include "ccoup/global_ccoup_n_project_defines.h"
 #include "ccoup/global_ccoup_project_defines.h"
+#include "ccoup/struct_ccoup_buf.h"
+#include "ccoup/struct_ccoup_settings.h"
 #include "function_ccoup_cmd_decls.h"
 #include "function_ccoup_cmd_deps.h"
 #include "function_ccoup_cmd_includes.h"
@@ -18,12 +20,13 @@
 #include "function_ccoup_new_project.h"
 #include "function_ccoup_open_db.h"
 #include "function_ccoup_open_project.h"
+#include "function_ccoup_read_setting.h"
 /* Ccoup, piece 1: a FUSE view of a "naked" Ccoup project.
  *
  *   ccoup <project-dir> <mountpoint> [-D...] [fuse options]
  *   ccoup new <project-dir> <mountpoint> [-D...] [fuse options]
  *                                      make an empty project and mount it
- *   ccoup query <project-dir> <query> [<name>] [-D...]
+ *   ccoup query <project-dir> <query> [<name>] [--<setting>=<level>...] [-D...]
  *                                      print a view, see below
  *   ccoup save <project-dir> [<file>] [-D...]
  *                                      save a view from a file or standard input
@@ -49,6 +52,19 @@
  *   /query/src.c                 everything managed, also /src.c
  *   /query/failed/<id>/          what could not be saved, and why
  *   /query/saved/<id>/report     what the last save of a view changed, and errors
+ *
+ * Settings say how much of each declaration a view shows. They are directories in /query
+ * before the query, in any order, like /query/users=signature/depends_on/<name>.c, and
+ * options of "ccoup query", like --users=signature:
+ *
+ *   targets=<level>   what a view is about; in prefix, module and src, everything
+ *   users=<level>     what uses a target
+ *   uses=<level>      what a target uses
+ *   detail=<level>    users and uses, unless they are given themselves
+ *
+ * The levels are full, the default, signature (the comment above it, and a prototype, an
+ * extern declaration or "struct <name>;"), and marker (only the "// ccoup" line). Only what
+ * is shown in full can be changed by a save; the rest can be left out.
  *
  * "ccoup query" prints the same views: "prefix <prefix>", "depends_on <name>" and so
  * on, "module <module>", or "src". "ccoup save" saves them, with or without a mount. What
@@ -77,7 +93,8 @@ int main(int argc, char *argv[]) {
   int is_save = !is_new && argc > 1 && strcmp(argv[1], "save") == 0;
   int is_mount = !cmd && !is_promote && !is_query && !is_save;
   int n = is_mount ? 3 : 2, bad = argc < n; /* words, from here on without options */
-  const char *setting = NULL;
+  struct ccoup_settings settings = {0};
+  struct ccoup_buf setting_error = {0};
   ccoup_project_defines = calloc((size_t)argc + 1, sizeof *ccoup_project_defines);
   if (!ccoup_project_defines) {
     return 1;
@@ -86,10 +103,11 @@ int main(int argc, char *argv[]) {
     if (strncmp(argv[i], "-D", 2) == 0 && argv[i][2]) {
       ccoup_project_defines[ccoup_n_project_defines++] = argv[i] + 2;
     } else if (!is_mount && argv[i][0] == '-') {
-      bad = 1;
-      if (is_query && !setting && strncmp(argv[i], "--", 2) == 0 && strcspn(argv[i] + 2, "=") > 0 &&
-          strchr(argv[i], '=')) {
-        setting = argv[i] + 2;
+      int is_setting =
+        is_query && strncmp(argv[i], "--", 2) == 0 && strcspn(argv[i] + 2, "=") > 0 && strchr(argv[i], '=');
+      bad |= !is_setting;
+      if (is_setting && !setting_error.len) {
+        ccoup_read_setting(&settings, argv[i] + 2, strlen(argv[i] + 2), &setting_error);
       }
     } else {
       argv[n++] = argv[i]; /* when mounting, for FUSE */
@@ -109,8 +127,8 @@ int main(int argc, char *argv[]) {
   } else if (!bad) {
     argv[argc = n] = NULL;
   }
-  if (setting) {
-    fprintf(stderr, "there is no setting \"%.*s\"\n", (int)strcspn(setting, "="), setting);
+  if (setting_error.len) {
+    fputs(setting_error.data, stderr);
     return 2;
   }
   if (bad) {
@@ -120,17 +138,18 @@ int main(int argc, char *argv[]) {
             "       %s decls|deps|includes <project-dir> <file> "
             "[-D<name>[=<value>]...]\n"
             "       %s query <project-dir> prefix|with_dep|depends_on|related_to|module <name> "
-            "[-D<name>[=<value>]...]\n"
-            "       %s query <project-dir> src [-D<name>[=<value>]...]\n"
+            "[--<setting>=<level>...] [-D<name>[=<value>]...]\n"
+            "       %s query <project-dir> src [--<setting>=<level>...] [-D<name>[=<value>]...]\n"
             "       %s save <project-dir> [<file>] [-D<name>[=<value>]...]\n"
             "       %s promote <project-dir> [<type> <name> [<module>]] "
             "[-D<name>[=<value>]...]\n"
-            "The options of a command can be anywhere after its name.\n",
+            "The options of a command can be anywhere after its name. The settings of query are\n"
+            "targets, users, uses and detail, and their levels full, signature or marker.\n",
             argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
     return 2;
   }
   if (is_query) {
-    return !ccoup_open_project(argv[2]) ? 1 : ccoup_cmd_query(argv[2], argv[3], is_src ? NULL : argv[4]);
+    return !ccoup_open_project(argv[2]) ? 1 : ccoup_cmd_query(argv[2], argv[3], is_src ? NULL : argv[4], &settings);
   }
   if (is_save) {
     return !ccoup_open_project(argv[2]) ? 1 : ccoup_cmd_save(argv[2], has_file ? argv[3] : NULL);

@@ -10,6 +10,7 @@ static void ccoup_free_blocks(struct ccoup_view *v) {
     free(v->blocks[i].type);
     free(v->blocks[i].name);
     free(v->blocks[i].path);
+    free(v->blocks[i].shown);
     free(v->blocks[i].removed);
     free(v->blocks[i].removed_header);
   }

@@ -15,6 +15,7 @@
 #include "ccoup/global_ccoup_query_lock.h"
 #include "ccoup/global_ccoup_root_fd.h"
 #include "ccoup/struct_ccoup_buf.h"
+#include "ccoup/struct_ccoup_settings.h"
 #include "ccoup/struct_ccoup_view.h"
 #include "ccoup/struct_ccoup_view_handle.h"
 #include "function_ccoup_find_view.h"
@@ -29,11 +30,12 @@
 #include "function_ccoup_virtual_kind.h"
 static int ccoup_fuse_getattr(const char *path, struct stat *st, struct fuse_file_info *fi) {
   char name[NAME_MAX + 1];
+  struct ccoup_settings settings;
   const struct ccoup_view_handle *h = fi ? ccoup_handle_of(fi) : NULL;
   if (h && h->fd >= 0) {
     return fstat(h->fd, st) ? -errno : 0;
   }
-  enum ccoup_vkind kind = ccoup_virtual_kind(path, name, sizeof name);
+  enum ccoup_vkind kind = ccoup_virtual_kind(path, name, sizeof name, &settings);
   if (kind == CCOUP_V_NONE) {
     if (ccoup_is_virtual(path)) {
       return -ENOENT;
@@ -57,7 +59,7 @@ static int ccoup_fuse_getattr(const char *path, struct stat *st, struct fuse_fil
       free(b.data);
     } else {
       pthread_mutex_lock(&ccoup_query_lock);
-      struct ccoup_view *v = ccoup_new_view(name, "00000000", &rc);
+      struct ccoup_view *v = ccoup_new_view(name, &settings, "00000000", &rc);
       if (v) {
         st->st_size = (off_t)v->text.len;
         st->st_mtim = st->st_ctim = st->st_atim = v->mtime;

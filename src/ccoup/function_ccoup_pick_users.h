@@ -8,10 +8,12 @@
 #include "ccoup/struct_ccoup_buf.h"
 #include "ccoup/struct_ccoup_entry.h"
 #include "ccoup/struct_ccoup_graph.h"
+#include "ccoup/struct_ccoup_node.h"
 #include "ccoup/struct_ccoup_use.h"
 #include "function_ccoup_cached_uses.h"
 #include "function_ccoup_find_use.h"
 #include "function_ccoup_has_word.h"
+#include "function_ccoup_is_same_block.h"
 #include "function_ccoup_is_use_in.h"
 #include "function_ccoup_read_file.h"
 #include "function_ccoup_target_names.h"
@@ -52,8 +54,13 @@ static void ccoup_pick_users(struct ccoup_graph *g) {
         is_target |= g->v[g->hits[k]].is_target;
       }
       for (k = i; is_target && k < next; k++) {
-        if (ccoup_is_use_in(u, &g->v[k])) {
-          g->v[k].is_picked = 1;
+        if (!ccoup_is_use_in(u, &g->v[k])) {
+          continue;
+        }
+        g->v[k].is_picked = 1;
+        for (size_t h = 0; h < g->n_hits; h++) {
+          const struct ccoup_node *used = &g->v[g->hits[h]];
+          g->v[k].is_user |= used->is_target && !ccoup_is_same_block(used, &g->v[k]);
         }
       }
     }
