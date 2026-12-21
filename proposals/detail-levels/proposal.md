@@ -3,7 +3,8 @@
 From the design notes `CCOUP_detail_levels` (number 5) and the part of
 `CCOUP_view_settings` (number 4) that was left for the first real setting. The notes are in
 `docs/`, which is not in git, so what matters of them is repeated here. The first part of
-view settings is done: see `proposals/view-settings/proposal.md`.
+view settings is done: see `proposals/view-settings/proposal.md`. So is saving from the
+command line, which this builds on: see `proposals/command-save/proposal.md`.
 
 ## Problem
 
@@ -47,7 +48,8 @@ The name of a constant makes its enum a target, for levels too. Leaving that enu
 
 A block is shown as it is, but still marked `signature`, if its signature can't be found: code
 with errors before its body or value, and unmanaged lines that hold more than one declaration.
-An error inside a body doesn't matter.
+An error inside a body doesn't matter. Code with errors can only be managed here, since views
+leave out unmanaged files with a syntax error.
 
 Unmanaged blocks in full don't have the comment above them, so they don't at this level either.
 
@@ -70,7 +72,7 @@ options:
     cat /query/targets=signature/src.c
     ccoup query . depends_on vec_push --users=signature
 
-A settings directory has the query types, `module` and `src.c`, but not `failed`. Settings
+A settings directory has the query types, `module` and `src.c`, but not `failed` or `saved`. Settings
 directories are not listed. With an unknown key or value, or a key given twice, the path
 does not exist (`ENOENT`), and the command exits with 2 and says what is wrong. A setting for
 a role that a query doesn't have is allowed, and changes nothing but the first line.
@@ -138,6 +140,30 @@ that is not, the first line is all there is, so its settings are read from there
 `current.c`; unknown ones are left out. `ccoup_read_view_id` now takes everything before ` (` as
 the query, which would make the settings part of the name. It also refuses a query longer than
 `NAME_MAX`, and cuts the line off at `NAME_MAX + 64` bytes; there has to be room for the settings.
+`ccoup save` and `ccoup_print_current` read the first line with it too.
+
+### Without a mount
+
+`ccoup save` makes a view printed without a mount again from its first line, and compares
+content ids. So:
+
+- The **content id** covers the settings: what it hashes starts with the query and its settings
+  as the first line has them, not with the query alone. The same query with other settings has
+  another id.
+- `ccoup save` reads the settings from the first line, with the same table of keys and values as
+  paths and options, and makes the view with them. An unknown key or value, or a key given
+  twice, is refused (status 1) with a reason that names it. Changing a setting there makes the
+  view stale, as its id no longer fits.
+- The **hash at the end of the line** stays a hash of the query alone. `ccoup_find_query` looks
+  for the name in the query without its settings, so a rename by replacing the name everywhere
+  still finds it. A name that is also a key or value, such as `signature`, then changes the
+  settings too; such a save is refused as above, and the reason says that the first line has an
+  unknown setting. The view is not printed again then.
+- A view that `ccoup save` prints instead of saving, because it is stale or was printed before
+  mounting, has the same settings: in a mount it is read from the path with them
+  (`ccoup_view_path`).
+
+In a mount, `ccoup save` works as now, as the mount knows the settings of its views.
 
 ### Documentation
 
@@ -158,8 +184,8 @@ is not the path of a view with settings.
 3. `targets=signature` applies to every block of `prefix`, `module` and `src` views.
 4. `signature` gives what the table says for a function, static function, global with a
    value, struct, enum and typedef, managed and unmanaged; for an unmanaged static global and
-   union; and for code
-   with an error in its body and in its signature. A managed one has its comment.
+   union; and for managed code with an error in its body and in its signature. A managed one
+   has its comment.
 5. `marker` shows only marker lines, and the number of declarations is the same.
 6. `detail=marker` is the same view as `uses=marker` with `users=marker`, also in its first
    line. `detail=marker` with `users=full` has only `uses=marker`.
@@ -187,11 +213,19 @@ is not the path of a view with settings.
 14. After a refused save, `current.c` has the same settings in its first line and the same
     levels. The same for a view that is forgotten, or was read before mounting again, and for
     a name of 240 characters in a `depends_on` view with all three settings at `signature`.
-15. A settings directory lists the query types, `module` and `src.c`, and not `failed`;
-    `ls /query` is as before.
+15. A settings directory lists the query types, `module` and `src.c`, and not `failed` or
+    `saved`; `ls /query` is as before.
 16. `ccoup query` gives the same view, apart from its first line, with and without a mount,
     also for `module` and `src` with settings.
 17. The pattern in `tools/ccoup.kak` matches the paths of views with none, one and two settings.
+18. Without a mount, 10 to 13 hold for views with settings printed by `ccoup query` and saved
+    with `ccoup save`, including a rename by replacing the name everywhere, first line included.
+19. Without a mount, the same view with other settings has another content id. A view whose
+    settings were changed in its first line is refused as stale; one with an unknown or repeated
+    setting there is refused with status 1 and a reason that names it, and no file changes. So is
+    a rename of a function called `signature` in a view with `users=signature`.
+20. The view that `ccoup save` prints when it refuses a stale view, or one printed before
+    mounting, has the settings of the view that was given, in its first line and levels.
 
 ## Not included
 
@@ -203,5 +237,6 @@ is not the path of a view with settings.
 
 1. **One change or two?** The settings and the levels could be separate, but the first alone
    would have nothing to set, as with `view-settings`. Recommended: one.
-2. If `command-save` is merged first, a view's settings have to go into its content id here.
-   Otherwise that is done there.
+2. `save-preview` also changes how `ccoup_save_edits` and `ccoup_restore_removed` plan and
+   write. Whichever of the two is merged second adapts to the other; the rule here that blocks
+   which are not full are checked before anything is written holds either way.

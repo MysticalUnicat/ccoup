@@ -1,17 +1,27 @@
 Verdict: go
-Summary: The problem is real and the change is additive: views without settings, their paths and the project's files stay as they are. The risks to existing code when saving, renaming and recovering a refused save are covered by rules and by criteria that can be tested. I read the proposal and the code only; nothing was run.
-
-(Paths below are relative to /home/unicat/ccoup/.claude/worktrees/detail-levels.)
-
-What is affected:
-- **Interfaces:** new paths below `/query`, new `--<key>=<value>` options for `query`, and a longer first line and markers, only when settings are used. Today such options are refused (`src/ccoup/function_main.c:83-104`) and such paths don't exist, so no valid use changes. `tests/options.sh:111-129` and `tests/paths.sh:55-56` use `users=full` as a setting that doesn't exist; the proposal says those tests change.
-- **Deleting by leaving out:** the proposal names the three places that could delete or move a block that is not full, and they match the code: `src/ccoup/function_ccoup_save_edits.h:71-82`, `src/ccoup/function_ccoup_end_block.h:23` and `src/ccoup/function_ccoup_find_moved.h:16-28`. Criterion 12 tests them.
-- **Refused saves:** settings of forgotten views, the limits in `src/ccoup/function_ccoup_read_view_id.h:9-22`, and the hook in `tools/ccoup.kak:43` are all covered. The 240-character name in criterion 14 fits the limit on paths (`src/ccoup/function_ccoup_virtual_kind.h:60`).
-- **Documented renaming:** replacing a name everywhere in `depends_on` (`README.md:50-52`) needs users in full. The proposal says so and has it documented.
-
-A smaller change would not do: settings without levels would have nothing to set.
+Summary: The problem is real, and the change only adds things: views without settings, their paths, and the files in the project stay as they are. I checked the proposal's claims about the code that saves, renames and recovers views, and all of them are accurate. I read the proposal and the code only; I ran nothing.
 
 Must fix: none
 
 Consider:
-- **Code with errors:** say whether a function with an error only in its body is shown as it is, or as its prototype. The text says "if its signature can't be found: code with errors". But `ccoup_signature` works on the text before the body and would usually still find it (`src/ccoup/function_ccoup_signature.h:14-28`). Showing the prototype saves more. For criterion 4, test code whose signature itself can't be found.
+- **Say that the "target" role only sets the level, and does not change what gets deleted.** The proposal makes every block a target in `prefix`, `module` and `src`, and the named declaration a target in `with_dep` and `related_to`. Two things in the code depend on `is_target`:
+  - `ccoup_save_edits` deletes a target that is missing from the saved text (`src/ccoup/function_ccoup_save_edits.h:78`).
+  - `ccoup_find_moved` treats a target as something that can be renamed (`src/ccoup/function_ccoup_find_moved.h:25`).
+
+  Today `is_target` is only true for the named declaration of a `depends_on` view (`src/ccoup/function_ccoup_is_view_target.h:7`). If someone set it from the new role, leaving a block out of `/query/src.c` would delete it.
+
+  Line 134 keeps `ccoup_is_view_target` as it is, which suggests the two stay separate, but the proposal never says so. One sentence would settle it: "the target role decides levels only; leaving a block out deletes it only in `depends_on`, as now". A test that saves `targets=full` `src.c` and `with_dep` views with a block left out, and checks that nothing is deleted, would keep it that way.
+- **Say outright that content ids don't change for views without settings.** With no settings, what gets hashed is the same as today (`src/ccoup/function_ccoup_new_content_view.h:30`). So the id stays the same, and a view printed without a mount before the upgrade can still be saved after it. Criterion 9 says "apart from its id", which makes it sound as if the id changes.
+- **The query buffers need to grow.** `char query[NAME_MAX + 1]` appears in:
+  - `function_ccoup_cmd_save.h:23`
+  - `function_ccoup_save_view.h:22`
+  - `function_ccoup_print_current.h:11`
+  - `function_ccoup_find_query.h:18`
+  - `function_ccoup_fit_query.h:10`
+  - `function_ccoup_read_view_id.h:8-9`
+
+  Criterion 14 (a 240-character name with all three settings, about 300 bytes) would fail at each of these. The proposal says "there has to be room" but never gives a size. Choosing one bound, for example the longest name plus the longest settings text, would keep all these places consistent.
+- **Recovering a refused save uses the settings too.** `/query/failed/<id>/current.c` is rebuilt from `v->query` (`src/ccoup/function_ccoup_read_failed.h:34-36`). For a forgotten view, `ccoup_refuse_save` fills that in from the first line (`src/ccoup/function_ccoup_refuse_save.h:24`). Both need the settings. The proposal covers this in principle (lines 136-140, criterion 14); this is just where the work is.
+- **Other paths in `tools/ccoup.kak`.** `${kak_buffile%/query/*}` on lines 20, 35 and 39 works with settings directories. The hook pattern on line 43 also misses `/query/src.c` and `/query/module/<m>.c` today, which is a gap left over from `view-settings`. Criterion 17 could include those paths as well.
+
+Files: /home/unicat/ccoup/.claude/worktrees/detail-levels/proposals/detail-levels/proposal.md, /home/unicat/ccoup/.claude/worktrees/detail-levels/src/ccoup/function_ccoup_save_edits.h, /home/unicat/ccoup/.claude/worktrees/detail-levels/src/ccoup/function_ccoup_find_moved.h, /home/unicat/ccoup/.claude/worktrees/detail-levels/src/ccoup/function_ccoup_is_view_target.h, /home/unicat/ccoup/.claude/worktrees/detail-levels/src/ccoup/function_ccoup_new_content_view.h, /home/unicat/ccoup/.claude/worktrees/detail-levels/src/ccoup/function_ccoup_read_view_id.h, /home/unicat/ccoup/.claude/worktrees/detail-levels/src/ccoup/function_ccoup_read_failed.h, /home/unicat/ccoup/.claude/worktrees/detail-levels/tools/ccoup.kak
