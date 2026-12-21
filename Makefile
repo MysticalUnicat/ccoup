@@ -42,6 +42,10 @@ test: ccoup
 	sh tests/includes.sh
 	sh tests/system.sh
 	sh tests/self.sh
+	sh tests/plain.sh
+	sh tests/kak.sh
+	sh tests/levels.sh
+	sh tests/levels_save.sh
 
 clean:
 	rm -rf build ccoup

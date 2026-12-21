@@ -53,7 +53,7 @@ rmdir "$p/src/not one"
 
 # What does not exist.
 for f in module/none.c module/unmanaged.c module/demo src module/users=full \
-    users=full/src.c users=full/module/demo.c users=full/depends_on/vec_push.c; do
+    colour=full/src.c colour=full/module/demo.c colour=full/depends_on/vec_push.c; do
     cat "$m/query/$f" > /dev/null 2> "$work/err" && fail "$f exists"
     grep -q 'No such file' "$work/err" || fail "$f: $(cat "$work/err")"
 done

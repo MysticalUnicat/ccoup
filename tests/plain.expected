@@ -1,0 +1,1578 @@
+=== not mounted: src
+// ccoup view XXXXXXXX: src (18 declarations), not mounted 5cfb21c9
+
+// ccoup demo struct item
+struct item { int n; };
+
+// ccoup demo struct vec
+/* A vector. */
+struct vec { int *data; size_t len, cap; };
+
+// ccoup demo enum mode
+/* Modes. */
+enum mode { MODE_A, MODE_B };
+
+// ccoup demo typedef mode_t2
+/* A mode. */
+typedef enum mode mode_t2;
+
+// ccoup demo function vec_bad
+static int vec_bad(struct vec *v) { return v->len + ; }
+
+// ccoup demo function vec_bad2
+static int vec_bad2(struct vec *v, ) { return v->len; }
+
+// ccoup demo function vec_grow
+static void vec_grow(struct vec *v)
+{
+    v->cap = v->cap ? v->cap * 2 : 4;
+    v->data = realloc(v->data, v->cap * sizeof *v->data);
+}
+
+// ccoup demo global start_level
+/* Where it starts. */
+int start_level = 3;
+
+// ccoup demo global vec_pushes
+/* Counts pushes. */
+int vec_pushes;
+
+// ccoup demo function get_mode
+mode_t2 get_mode(void) { return MODE_A; }
+
+// ccoup demo function item
+int item(struct item *it) { return it->n; }
+
+// ccoup demo function main
+/* The program. */
+int main(void)
+{
+    struct vec v = {0};
+    for (int i = 0; i < 10; i++)
+        vec_push(&v, i);
+    say_hello();
+    printf("len=%zu pushes=%d\n", v.len, vec_pushes);
+    return 0;
+}
+
+// ccoup demo function ping
+int ping(int n) { return n ? pong(n - 1) : 0; }
+
+// ccoup demo function pong
+int pong(int n) { return n ? ping(n - 1) : 1; }
+
+// ccoup demo function signature
+int signature(void) { return start_level; }
+
+// ccoup demo function vec_fill
+void vec_fill(struct vec *v) { vec_push(v, 1); }
+
+// ccoup demo function vec_push
+/* Adds one. */
+void vec_push(struct vec *v, int x)
+{
+    if (v->len == v->cap)
+        vec_grow(v);
+    v->data[v->len++] = x;
+    vec_pushes++;
+}
+
+// ccoup lib_1 function one
+int one(void) { return 1; }
+=== not mounted: module demo
+// ccoup view XXXXXXXX: module demo (17 declarations), not mounted 399b44bc
+
+// ccoup demo struct item
+struct item { int n; };
+
+// ccoup demo struct vec
+/* A vector. */
+struct vec { int *data; size_t len, cap; };
+
+// ccoup demo enum mode
+/* Modes. */
+enum mode { MODE_A, MODE_B };
+
+// ccoup demo typedef mode_t2
+/* A mode. */
+typedef enum mode mode_t2;
+
+// ccoup demo function vec_bad
+static int vec_bad(struct vec *v) { return v->len + ; }
+
+// ccoup demo function vec_bad2
+static int vec_bad2(struct vec *v, ) { return v->len; }
+
+// ccoup demo function vec_grow
+static void vec_grow(struct vec *v)
+{
+    v->cap = v->cap ? v->cap * 2 : 4;
+    v->data = realloc(v->data, v->cap * sizeof *v->data);
+}
+
+// ccoup demo global start_level
+/* Where it starts. */
+int start_level = 3;
+
+// ccoup demo global vec_pushes
+/* Counts pushes. */
+int vec_pushes;
+
+// ccoup demo function get_mode
+mode_t2 get_mode(void) { return MODE_A; }
+
+// ccoup demo function item
+int item(struct item *it) { return it->n; }
+
+// ccoup demo function main
+/* The program. */
+int main(void)
+{
+    struct vec v = {0};
+    for (int i = 0; i < 10; i++)
+        vec_push(&v, i);
+    say_hello();
+    printf("len=%zu pushes=%d\n", v.len, vec_pushes);
+    return 0;
+}
+
+// ccoup demo function ping
+int ping(int n) { return n ? pong(n - 1) : 0; }
+
+// ccoup demo function pong
+int pong(int n) { return n ? ping(n - 1) : 1; }
+
+// ccoup demo function signature
+int signature(void) { return start_level; }
+
+// ccoup demo function vec_fill
+void vec_fill(struct vec *v) { vec_push(v, 1); }
+
+// ccoup demo function vec_push
+/* Adds one. */
+void vec_push(struct vec *v, int x)
+{
+    if (v->len == v->cap)
+        vec_grow(v);
+    v->data[v->len++] = x;
+    vec_pushes++;
+}
+=== not mounted: module lib_1
+// ccoup view XXXXXXXX: module lib_1 (1 declarations), not mounted c41d27a6
+
+// ccoup lib_1 function one
+int one(void) { return 1; }
+=== not mounted: prefix u
+// ccoup view XXXXXXXX: prefix u (15 declarations), not mounted 3f03b45a
+
+// ccoup unmanaged struct u.c:2-u.c:2
+struct ust { int a; };
+
+// ccoup unmanaged typedef u.c:3-u.c:3
+typedef struct ust ust_t;
+
+// ccoup unmanaged global u.c:4-u.c:4
+static int ug = 3;
+
+// ccoup unmanaged union u.c:5-u.c:5
+union uu { int a; float f; };
+
+// ccoup unmanaged enum u.c:6-u.c:6
+enum ue { UE_A, UE_B };
+
+// ccoup unmanaged function u.c:8-u.c:8
+int urec(int n) { return n ? urec(n - 1) + ug : 0; }
+
+// ccoup unmanaged global u.c:9-u.c:9
+int uv = 5, uw;
+
+// ccoup unmanaged function u.c:10-u.c:10
+static int uhelp(int x) { return x; }
+
+// ccoup unmanaged function u.c:11-u.c:11
+int utwice(int x) { return uhelp(x) * 2; }
+
+// ccoup unmanaged global u.c:12-u.c:12
+int uval = 7;
+
+// ccoup unmanaged struct u2.c:1-u2.c:1
+typedef struct utw { int b; } utw_t;
+
+// ccoup unmanaged function u2.c:2-u2.c:2
+int utw(utw_t *t) { return t->b; }
+
+// ccoup unmanaged struct u2.c:3-u2.c:3
+typedef struct uq { int c; } uq_t;
+
+// ccoup unmanaged function um.c:4-um.c:4
+void um(struct vec *v) { um_old(v); }
+
+// ccoup unmanaged function um.c:6-um.c:6
+void um_old(struct vec *v) { vec_push(v, 1); }
+=== not mounted: prefix vec_
+// ccoup view XXXXXXXX: prefix vec_ (6 declarations), not mounted 183c9da0
+
+// ccoup demo function vec_bad
+static int vec_bad(struct vec *v) { return v->len + ; }
+
+// ccoup demo function vec_bad2
+static int vec_bad2(struct vec *v, ) { return v->len; }
+
+// ccoup demo function vec_grow
+static void vec_grow(struct vec *v)
+{
+    v->cap = v->cap ? v->cap * 2 : 4;
+    v->data = realloc(v->data, v->cap * sizeof *v->data);
+}
+
+// ccoup demo global vec_pushes
+/* Counts pushes. */
+int vec_pushes;
+
+// ccoup demo function vec_fill
+void vec_fill(struct vec *v) { vec_push(v, 1); }
+
+// ccoup demo function vec_push
+/* Adds one. */
+void vec_push(struct vec *v, int x)
+{
+    if (v->len == v->cap)
+        vec_grow(v);
+    v->data[v->len++] = x;
+    vec_pushes++;
+}
+=== not mounted: prefix nothing
+// ccoup view XXXXXXXX: prefix nothing (0 declarations), not mounted ab5543ac
+=== not mounted: with_dep vec_push
+// ccoup view XXXXXXXX: with_dep vec_push (4 declarations), not mounted def884ce
+
+// ccoup demo struct vec
+/* A vector. */
+struct vec { int *data; size_t len, cap; };
+
+// ccoup demo function vec_grow
+static void vec_grow(struct vec *v)
+{
+    v->cap = v->cap ? v->cap * 2 : 4;
+    v->data = realloc(v->data, v->cap * sizeof *v->data);
+}
+
+// ccoup demo global vec_pushes
+/* Counts pushes. */
+int vec_pushes;
+
+// ccoup demo function vec_push
+/* Adds one. */
+void vec_push(struct vec *v, int x)
+{
+    if (v->len == v->cap)
+        vec_grow(v);
+    v->data[v->len++] = x;
+    vec_pushes++;
+}
+=== not mounted: depends_on vec_push
+// ccoup view XXXXXXXX: depends_on vec_push (4 declarations), not mounted 0d6d3aeb
+
+// ccoup demo function main
+/* The program. */
+int main(void)
+{
+    struct vec v = {0};
+    for (int i = 0; i < 10; i++)
+        vec_push(&v, i);
+    say_hello();
+    printf("len=%zu pushes=%d\n", v.len, vec_pushes);
+    return 0;
+}
+
+// ccoup demo function vec_fill
+void vec_fill(struct vec *v) { vec_push(v, 1); }
+
+// ccoup demo function vec_push
+/* Adds one. */
+void vec_push(struct vec *v, int x)
+{
+    if (v->len == v->cap)
+        vec_grow(v);
+    v->data[v->len++] = x;
+    vec_pushes++;
+}
+
+// ccoup unmanaged function um.c:6-um.c:6
+void um_old(struct vec *v) { vec_push(v, 1); }
+=== not mounted: related_to vec_push
+// ccoup view XXXXXXXX: related_to vec_push (7 declarations), not mounted 1ecbe0cf
+
+// ccoup demo struct vec
+/* A vector. */
+struct vec { int *data; size_t len, cap; };
+
+// ccoup demo function vec_grow
+static void vec_grow(struct vec *v)
+{
+    v->cap = v->cap ? v->cap * 2 : 4;
+    v->data = realloc(v->data, v->cap * sizeof *v->data);
+}
+
+// ccoup demo global vec_pushes
+/* Counts pushes. */
+int vec_pushes;
+
+// ccoup demo function main
+/* The program. */
+int main(void)
+{
+    struct vec v = {0};
+    for (int i = 0; i < 10; i++)
+        vec_push(&v, i);
+    say_hello();
+    printf("len=%zu pushes=%d\n", v.len, vec_pushes);
+    return 0;
+}
+
+// ccoup demo function vec_fill
+void vec_fill(struct vec *v) { vec_push(v, 1); }
+
+// ccoup demo function vec_push
+/* Adds one. */
+void vec_push(struct vec *v, int x)
+{
+    if (v->len == v->cap)
+        vec_grow(v);
+    v->data[v->len++] = x;
+    vec_pushes++;
+}
+
+// ccoup unmanaged function um.c:6-um.c:6
+void um_old(struct vec *v) { vec_push(v, 1); }
+=== not mounted: related_to ping
+// ccoup view XXXXXXXX: related_to ping (2 declarations), not mounted ba9a0844
+
+// ccoup demo function ping
+int ping(int n) { return n ? pong(n - 1) : 0; }
+
+// ccoup demo function pong
+int pong(int n) { return n ? ping(n - 1) : 1; }
+=== not mounted: depends_on item
+// ccoup view XXXXXXXX: depends_on item (2 declarations), not mounted 336317f7
+
+// ccoup demo struct item
+struct item { int n; };
+
+// ccoup demo function item
+int item(struct item *it) { return it->n; }
+=== not mounted: with_dep item
+// ccoup view XXXXXXXX: with_dep item (2 declarations), not mounted 4ac7cd4e
+
+// ccoup demo struct item
+struct item { int n; };
+
+// ccoup demo function item
+int item(struct item *it) { return it->n; }
+=== not mounted: depends_on MODE_A
+// ccoup view XXXXXXXX: depends_on MODE_A (3 declarations), not mounted a0e75677
+
+// ccoup demo enum mode
+/* Modes. */
+enum mode { MODE_A, MODE_B };
+
+// ccoup demo typedef mode_t2
+/* A mode. */
+typedef enum mode mode_t2;
+
+// ccoup demo function get_mode
+mode_t2 get_mode(void) { return MODE_A; }
+=== not mounted: depends_on mode_t2
+// ccoup view XXXXXXXX: depends_on mode_t2 (2 declarations), not mounted ff839dce
+
+// ccoup demo typedef mode_t2
+/* A mode. */
+typedef enum mode mode_t2;
+
+// ccoup demo function get_mode
+mode_t2 get_mode(void) { return MODE_A; }
+=== not mounted: depends_on utw_t
+// ccoup view XXXXXXXX: depends_on utw_t (2 declarations), not mounted 0def4751
+
+// ccoup unmanaged typedef u2.c:1-u2.c:1
+typedef struct utw { int b; } utw_t;
+
+// ccoup unmanaged function u2.c:2-u2.c:2
+int utw(utw_t *t) { return t->b; }
+=== not mounted: with_dep utw
+// ccoup view XXXXXXXX: with_dep utw (2 declarations), not mounted 35a9bcd9
+
+// ccoup unmanaged struct u2.c:1-u2.c:1
+typedef struct utw { int b; } utw_t;
+
+// ccoup unmanaged function u2.c:2-u2.c:2
+int utw(utw_t *t) { return t->b; }
+=== not mounted: with_dep utw_t
+// ccoup view XXXXXXXX: with_dep utw_t (1 declarations), not mounted 93662572
+
+// ccoup unmanaged typedef u2.c:1-u2.c:1
+typedef struct utw { int b; } utw_t;
+=== not mounted: depends_on um_old
+// ccoup view XXXXXXXX: depends_on um_old (2 declarations), not mounted 1029dda4
+
+// ccoup unmanaged function um.c:4-um.c:4
+void um(struct vec *v) { um_old(v); }
+
+// ccoup unmanaged function um.c:6-um.c:6
+void um_old(struct vec *v) { vec_push(v, 1); }
+=== not mounted: with_dep urec
+// ccoup view XXXXXXXX: with_dep urec (2 declarations), not mounted 250c2e36
+
+// ccoup unmanaged global u.c:4-u.c:4
+static int ug = 3;
+
+// ccoup unmanaged function u.c:8-u.c:8
+int urec(int n) { return n ? urec(n - 1) + ug : 0; }
+=== not mounted: depends_on urec
+// ccoup view XXXXXXXX: depends_on urec (1 declarations), not mounted e78d7667
+
+// ccoup unmanaged function u.c:8-u.c:8
+int urec(int n) { return n ? urec(n - 1) + ug : 0; }
+=== not mounted: depends_on signature
+// ccoup view XXXXXXXX: depends_on signature (1 declarations), not mounted 87d00362
+
+// ccoup demo function signature
+int signature(void) { return start_level; }
+=== not mounted: depends_on start_level
+// ccoup view XXXXXXXX: depends_on start_level (2 declarations), not mounted f1b07079
+
+// ccoup demo global start_level
+/* Where it starts. */
+int start_level = 3;
+
+// ccoup demo function signature
+int signature(void) { return start_level; }
+=== not mounted: with_dep vec_bad2
+// ccoup view XXXXXXXX: with_dep vec_bad2 (2 declarations), not mounted a7e93941
+
+// ccoup demo struct vec
+/* A vector. */
+struct vec { int *data; size_t len, cap; };
+
+// ccoup demo function vec_bad2
+static int vec_bad2(struct vec *v, ) { return v->len; }
+=== query in the mount: src
+// ccoup view XXXXXXXX: src (18 declarations)
+
+// ccoup demo struct item
+struct item { int n; };
+
+// ccoup demo struct vec
+/* A vector. */
+struct vec { int *data; size_t len, cap; };
+
+// ccoup demo enum mode
+/* Modes. */
+enum mode { MODE_A, MODE_B };
+
+// ccoup demo typedef mode_t2
+/* A mode. */
+typedef enum mode mode_t2;
+
+// ccoup demo function vec_bad
+static int vec_bad(struct vec *v) { return v->len + ; }
+
+// ccoup demo function vec_bad2
+static int vec_bad2(struct vec *v, ) { return v->len; }
+
+// ccoup demo function vec_grow
+static void vec_grow(struct vec *v)
+{
+    v->cap = v->cap ? v->cap * 2 : 4;
+    v->data = realloc(v->data, v->cap * sizeof *v->data);
+}
+
+// ccoup demo global start_level
+/* Where it starts. */
+int start_level = 3;
+
+// ccoup demo global vec_pushes
+/* Counts pushes. */
+int vec_pushes;
+
+// ccoup demo function get_mode
+mode_t2 get_mode(void) { return MODE_A; }
+
+// ccoup demo function item
+int item(struct item *it) { return it->n; }
+
+// ccoup demo function main
+/* The program. */
+int main(void)
+{
+    struct vec v = {0};
+    for (int i = 0; i < 10; i++)
+        vec_push(&v, i);
+    say_hello();
+    printf("len=%zu pushes=%d\n", v.len, vec_pushes);
+    return 0;
+}
+
+// ccoup demo function ping
+int ping(int n) { return n ? pong(n - 1) : 0; }
+
+// ccoup demo function pong
+int pong(int n) { return n ? ping(n - 1) : 1; }
+
+// ccoup demo function signature
+int signature(void) { return start_level; }
+
+// ccoup demo function vec_fill
+void vec_fill(struct vec *v) { vec_push(v, 1); }
+
+// ccoup demo function vec_push
+/* Adds one. */
+void vec_push(struct vec *v, int x)
+{
+    if (v->len == v->cap)
+        vec_grow(v);
+    v->data[v->len++] = x;
+    vec_pushes++;
+}
+
+// ccoup lib_1 function one
+int one(void) { return 1; }
+=== query in the mount: module demo
+// ccoup view XXXXXXXX: module demo (17 declarations)
+
+// ccoup demo struct item
+struct item { int n; };
+
+// ccoup demo struct vec
+/* A vector. */
+struct vec { int *data; size_t len, cap; };
+
+// ccoup demo enum mode
+/* Modes. */
+enum mode { MODE_A, MODE_B };
+
+// ccoup demo typedef mode_t2
+/* A mode. */
+typedef enum mode mode_t2;
+
+// ccoup demo function vec_bad
+static int vec_bad(struct vec *v) { return v->len + ; }
+
+// ccoup demo function vec_bad2
+static int vec_bad2(struct vec *v, ) { return v->len; }
+
+// ccoup demo function vec_grow
+static void vec_grow(struct vec *v)
+{
+    v->cap = v->cap ? v->cap * 2 : 4;
+    v->data = realloc(v->data, v->cap * sizeof *v->data);
+}
+
+// ccoup demo global start_level
+/* Where it starts. */
+int start_level = 3;
+
+// ccoup demo global vec_pushes
+/* Counts pushes. */
+int vec_pushes;
+
+// ccoup demo function get_mode
+mode_t2 get_mode(void) { return MODE_A; }
+
+// ccoup demo function item
+int item(struct item *it) { return it->n; }
+
+// ccoup demo function main
+/* The program. */
+int main(void)
+{
+    struct vec v = {0};
+    for (int i = 0; i < 10; i++)
+        vec_push(&v, i);
+    say_hello();
+    printf("len=%zu pushes=%d\n", v.len, vec_pushes);
+    return 0;
+}
+
+// ccoup demo function ping
+int ping(int n) { return n ? pong(n - 1) : 0; }
+
+// ccoup demo function pong
+int pong(int n) { return n ? ping(n - 1) : 1; }
+
+// ccoup demo function signature
+int signature(void) { return start_level; }
+
+// ccoup demo function vec_fill
+void vec_fill(struct vec *v) { vec_push(v, 1); }
+
+// ccoup demo function vec_push
+/* Adds one. */
+void vec_push(struct vec *v, int x)
+{
+    if (v->len == v->cap)
+        vec_grow(v);
+    v->data[v->len++] = x;
+    vec_pushes++;
+}
+=== query in the mount: module lib_1
+// ccoup view XXXXXXXX: module lib_1 (1 declarations)
+
+// ccoup lib_1 function one
+int one(void) { return 1; }
+=== query in the mount: prefix u
+// ccoup view XXXXXXXX: prefix u (15 declarations)
+
+// ccoup unmanaged struct u.c:2-u.c:2
+struct ust { int a; };
+
+// ccoup unmanaged typedef u.c:3-u.c:3
+typedef struct ust ust_t;
+
+// ccoup unmanaged global u.c:4-u.c:4
+static int ug = 3;
+
+// ccoup unmanaged union u.c:5-u.c:5
+union uu { int a; float f; };
+
+// ccoup unmanaged enum u.c:6-u.c:6
+enum ue { UE_A, UE_B };
+
+// ccoup unmanaged function u.c:8-u.c:8
+int urec(int n) { return n ? urec(n - 1) + ug : 0; }
+
+// ccoup unmanaged global u.c:9-u.c:9
+int uv = 5, uw;
+
+// ccoup unmanaged function u.c:10-u.c:10
+static int uhelp(int x) { return x; }
+
+// ccoup unmanaged function u.c:11-u.c:11
+int utwice(int x) { return uhelp(x) * 2; }
+
+// ccoup unmanaged global u.c:12-u.c:12
+int uval = 7;
+
+// ccoup unmanaged struct u2.c:1-u2.c:1
+typedef struct utw { int b; } utw_t;
+
+// ccoup unmanaged function u2.c:2-u2.c:2
+int utw(utw_t *t) { return t->b; }
+
+// ccoup unmanaged struct u2.c:3-u2.c:3
+typedef struct uq { int c; } uq_t;
+
+// ccoup unmanaged function um.c:4-um.c:4
+void um(struct vec *v) { um_old(v); }
+
+// ccoup unmanaged function um.c:6-um.c:6
+void um_old(struct vec *v) { vec_push(v, 1); }
+=== query in the mount: prefix vec_
+// ccoup view XXXXXXXX: prefix vec_ (6 declarations)
+
+// ccoup demo function vec_bad
+static int vec_bad(struct vec *v) { return v->len + ; }
+
+// ccoup demo function vec_bad2
+static int vec_bad2(struct vec *v, ) { return v->len; }
+
+// ccoup demo function vec_grow
+static void vec_grow(struct vec *v)
+{
+    v->cap = v->cap ? v->cap * 2 : 4;
+    v->data = realloc(v->data, v->cap * sizeof *v->data);
+}
+
+// ccoup demo global vec_pushes
+/* Counts pushes. */
+int vec_pushes;
+
+// ccoup demo function vec_fill
+void vec_fill(struct vec *v) { vec_push(v, 1); }
+
+// ccoup demo function vec_push
+/* Adds one. */
+void vec_push(struct vec *v, int x)
+{
+    if (v->len == v->cap)
+        vec_grow(v);
+    v->data[v->len++] = x;
+    vec_pushes++;
+}
+=== query in the mount: prefix nothing
+// ccoup view XXXXXXXX: prefix nothing (0 declarations)
+=== query in the mount: with_dep vec_push
+// ccoup view XXXXXXXX: with_dep vec_push (4 declarations)
+
+// ccoup demo struct vec
+/* A vector. */
+struct vec { int *data; size_t len, cap; };
+
+// ccoup demo function vec_grow
+static void vec_grow(struct vec *v)
+{
+    v->cap = v->cap ? v->cap * 2 : 4;
+    v->data = realloc(v->data, v->cap * sizeof *v->data);
+}
+
+// ccoup demo global vec_pushes
+/* Counts pushes. */
+int vec_pushes;
+
+// ccoup demo function vec_push
+/* Adds one. */
+void vec_push(struct vec *v, int x)
+{
+    if (v->len == v->cap)
+        vec_grow(v);
+    v->data[v->len++] = x;
+    vec_pushes++;
+}
+=== query in the mount: depends_on vec_push
+// ccoup view XXXXXXXX: depends_on vec_push (4 declarations)
+
+// ccoup demo function main
+/* The program. */
+int main(void)
+{
+    struct vec v = {0};
+    for (int i = 0; i < 10; i++)
+        vec_push(&v, i);
+    say_hello();
+    printf("len=%zu pushes=%d\n", v.len, vec_pushes);
+    return 0;
+}
+
+// ccoup demo function vec_fill
+void vec_fill(struct vec *v) { vec_push(v, 1); }
+
+// ccoup demo function vec_push
+/* Adds one. */
+void vec_push(struct vec *v, int x)
+{
+    if (v->len == v->cap)
+        vec_grow(v);
+    v->data[v->len++] = x;
+    vec_pushes++;
+}
+
+// ccoup unmanaged function um.c:6-um.c:6
+void um_old(struct vec *v) { vec_push(v, 1); }
+=== query in the mount: related_to vec_push
+// ccoup view XXXXXXXX: related_to vec_push (7 declarations)
+
+// ccoup demo struct vec
+/* A vector. */
+struct vec { int *data; size_t len, cap; };
+
+// ccoup demo function vec_grow
+static void vec_grow(struct vec *v)
+{
+    v->cap = v->cap ? v->cap * 2 : 4;
+    v->data = realloc(v->data, v->cap * sizeof *v->data);
+}
+
+// ccoup demo global vec_pushes
+/* Counts pushes. */
+int vec_pushes;
+
+// ccoup demo function main
+/* The program. */
+int main(void)
+{
+    struct vec v = {0};
+    for (int i = 0; i < 10; i++)
+        vec_push(&v, i);
+    say_hello();
+    printf("len=%zu pushes=%d\n", v.len, vec_pushes);
+    return 0;
+}
+
+// ccoup demo function vec_fill
+void vec_fill(struct vec *v) { vec_push(v, 1); }
+
+// ccoup demo function vec_push
+/* Adds one. */
+void vec_push(struct vec *v, int x)
+{
+    if (v->len == v->cap)
+        vec_grow(v);
+    v->data[v->len++] = x;
+    vec_pushes++;
+}
+
+// ccoup unmanaged function um.c:6-um.c:6
+void um_old(struct vec *v) { vec_push(v, 1); }
+=== query in the mount: related_to ping
+// ccoup view XXXXXXXX: related_to ping (2 declarations)
+
+// ccoup demo function ping
+int ping(int n) { return n ? pong(n - 1) : 0; }
+
+// ccoup demo function pong
+int pong(int n) { return n ? ping(n - 1) : 1; }
+=== query in the mount: depends_on item
+// ccoup view XXXXXXXX: depends_on item (2 declarations)
+
+// ccoup demo struct item
+struct item { int n; };
+
+// ccoup demo function item
+int item(struct item *it) { return it->n; }
+=== query in the mount: with_dep item
+// ccoup view XXXXXXXX: with_dep item (2 declarations)
+
+// ccoup demo struct item
+struct item { int n; };
+
+// ccoup demo function item
+int item(struct item *it) { return it->n; }
+=== query in the mount: depends_on MODE_A
+// ccoup view XXXXXXXX: depends_on MODE_A (3 declarations)
+
+// ccoup demo enum mode
+/* Modes. */
+enum mode { MODE_A, MODE_B };
+
+// ccoup demo typedef mode_t2
+/* A mode. */
+typedef enum mode mode_t2;
+
+// ccoup demo function get_mode
+mode_t2 get_mode(void) { return MODE_A; }
+=== query in the mount: depends_on mode_t2
+// ccoup view XXXXXXXX: depends_on mode_t2 (2 declarations)
+
+// ccoup demo typedef mode_t2
+/* A mode. */
+typedef enum mode mode_t2;
+
+// ccoup demo function get_mode
+mode_t2 get_mode(void) { return MODE_A; }
+=== query in the mount: depends_on utw_t
+// ccoup view XXXXXXXX: depends_on utw_t (2 declarations)
+
+// ccoup unmanaged typedef u2.c:1-u2.c:1
+typedef struct utw { int b; } utw_t;
+
+// ccoup unmanaged function u2.c:2-u2.c:2
+int utw(utw_t *t) { return t->b; }
+=== query in the mount: with_dep utw
+// ccoup view XXXXXXXX: with_dep utw (2 declarations)
+
+// ccoup unmanaged struct u2.c:1-u2.c:1
+typedef struct utw { int b; } utw_t;
+
+// ccoup unmanaged function u2.c:2-u2.c:2
+int utw(utw_t *t) { return t->b; }
+=== query in the mount: with_dep utw_t
+// ccoup view XXXXXXXX: with_dep utw_t (1 declarations)
+
+// ccoup unmanaged typedef u2.c:1-u2.c:1
+typedef struct utw { int b; } utw_t;
+=== query in the mount: depends_on um_old
+// ccoup view XXXXXXXX: depends_on um_old (2 declarations)
+
+// ccoup unmanaged function um.c:4-um.c:4
+void um(struct vec *v) { um_old(v); }
+
+// ccoup unmanaged function um.c:6-um.c:6
+void um_old(struct vec *v) { vec_push(v, 1); }
+=== query in the mount: with_dep urec
+// ccoup view XXXXXXXX: with_dep urec (2 declarations)
+
+// ccoup unmanaged global u.c:4-u.c:4
+static int ug = 3;
+
+// ccoup unmanaged function u.c:8-u.c:8
+int urec(int n) { return n ? urec(n - 1) + ug : 0; }
+=== query in the mount: depends_on urec
+// ccoup view XXXXXXXX: depends_on urec (1 declarations)
+
+// ccoup unmanaged function u.c:8-u.c:8
+int urec(int n) { return n ? urec(n - 1) + ug : 0; }
+=== query in the mount: depends_on signature
+// ccoup view XXXXXXXX: depends_on signature (1 declarations)
+
+// ccoup demo function signature
+int signature(void) { return start_level; }
+=== query in the mount: depends_on start_level
+// ccoup view XXXXXXXX: depends_on start_level (2 declarations)
+
+// ccoup demo global start_level
+/* Where it starts. */
+int start_level = 3;
+
+// ccoup demo function signature
+int signature(void) { return start_level; }
+=== query in the mount: with_dep vec_bad2
+// ccoup view XXXXXXXX: with_dep vec_bad2 (2 declarations)
+
+// ccoup demo struct vec
+/* A vector. */
+struct vec { int *data; size_t len, cap; };
+
+// ccoup demo function vec_bad2
+static int vec_bad2(struct vec *v, ) { return v->len; }
+=== path: src
+// ccoup view XXXXXXXX: src (18 declarations)
+
+// ccoup demo struct item
+struct item { int n; };
+
+// ccoup demo struct vec
+/* A vector. */
+struct vec { int *data; size_t len, cap; };
+
+// ccoup demo enum mode
+/* Modes. */
+enum mode { MODE_A, MODE_B };
+
+// ccoup demo typedef mode_t2
+/* A mode. */
+typedef enum mode mode_t2;
+
+// ccoup demo function vec_bad
+static int vec_bad(struct vec *v) { return v->len + ; }
+
+// ccoup demo function vec_bad2
+static int vec_bad2(struct vec *v, ) { return v->len; }
+
+// ccoup demo function vec_grow
+static void vec_grow(struct vec *v)
+{
+    v->cap = v->cap ? v->cap * 2 : 4;
+    v->data = realloc(v->data, v->cap * sizeof *v->data);
+}
+
+// ccoup demo global start_level
+/* Where it starts. */
+int start_level = 3;
+
+// ccoup demo global vec_pushes
+/* Counts pushes. */
+int vec_pushes;
+
+// ccoup demo function get_mode
+mode_t2 get_mode(void) { return MODE_A; }
+
+// ccoup demo function item
+int item(struct item *it) { return it->n; }
+
+// ccoup demo function main
+/* The program. */
+int main(void)
+{
+    struct vec v = {0};
+    for (int i = 0; i < 10; i++)
+        vec_push(&v, i);
+    say_hello();
+    printf("len=%zu pushes=%d\n", v.len, vec_pushes);
+    return 0;
+}
+
+// ccoup demo function ping
+int ping(int n) { return n ? pong(n - 1) : 0; }
+
+// ccoup demo function pong
+int pong(int n) { return n ? ping(n - 1) : 1; }
+
+// ccoup demo function signature
+int signature(void) { return start_level; }
+
+// ccoup demo function vec_fill
+void vec_fill(struct vec *v) { vec_push(v, 1); }
+
+// ccoup demo function vec_push
+/* Adds one. */
+void vec_push(struct vec *v, int x)
+{
+    if (v->len == v->cap)
+        vec_grow(v);
+    v->data[v->len++] = x;
+    vec_pushes++;
+}
+
+// ccoup lib_1 function one
+int one(void) { return 1; }
+=== path: module demo
+// ccoup view XXXXXXXX: module demo (17 declarations)
+
+// ccoup demo struct item
+struct item { int n; };
+
+// ccoup demo struct vec
+/* A vector. */
+struct vec { int *data; size_t len, cap; };
+
+// ccoup demo enum mode
+/* Modes. */
+enum mode { MODE_A, MODE_B };
+
+// ccoup demo typedef mode_t2
+/* A mode. */
+typedef enum mode mode_t2;
+
+// ccoup demo function vec_bad
+static int vec_bad(struct vec *v) { return v->len + ; }
+
+// ccoup demo function vec_bad2
+static int vec_bad2(struct vec *v, ) { return v->len; }
+
+// ccoup demo function vec_grow
+static void vec_grow(struct vec *v)
+{
+    v->cap = v->cap ? v->cap * 2 : 4;
+    v->data = realloc(v->data, v->cap * sizeof *v->data);
+}
+
+// ccoup demo global start_level
+/* Where it starts. */
+int start_level = 3;
+
+// ccoup demo global vec_pushes
+/* Counts pushes. */
+int vec_pushes;
+
+// ccoup demo function get_mode
+mode_t2 get_mode(void) { return MODE_A; }
+
+// ccoup demo function item
+int item(struct item *it) { return it->n; }
+
+// ccoup demo function main
+/* The program. */
+int main(void)
+{
+    struct vec v = {0};
+    for (int i = 0; i < 10; i++)
+        vec_push(&v, i);
+    say_hello();
+    printf("len=%zu pushes=%d\n", v.len, vec_pushes);
+    return 0;
+}
+
+// ccoup demo function ping
+int ping(int n) { return n ? pong(n - 1) : 0; }
+
+// ccoup demo function pong
+int pong(int n) { return n ? ping(n - 1) : 1; }
+
+// ccoup demo function signature
+int signature(void) { return start_level; }
+
+// ccoup demo function vec_fill
+void vec_fill(struct vec *v) { vec_push(v, 1); }
+
+// ccoup demo function vec_push
+/* Adds one. */
+void vec_push(struct vec *v, int x)
+{
+    if (v->len == v->cap)
+        vec_grow(v);
+    v->data[v->len++] = x;
+    vec_pushes++;
+}
+=== path: module lib_1
+// ccoup view XXXXXXXX: module lib_1 (1 declarations)
+
+// ccoup lib_1 function one
+int one(void) { return 1; }
+=== path: prefix u
+// ccoup view XXXXXXXX: prefix u (15 declarations)
+
+// ccoup unmanaged struct u.c:2-u.c:2
+struct ust { int a; };
+
+// ccoup unmanaged typedef u.c:3-u.c:3
+typedef struct ust ust_t;
+
+// ccoup unmanaged global u.c:4-u.c:4
+static int ug = 3;
+
+// ccoup unmanaged union u.c:5-u.c:5
+union uu { int a; float f; };
+
+// ccoup unmanaged enum u.c:6-u.c:6
+enum ue { UE_A, UE_B };
+
+// ccoup unmanaged function u.c:8-u.c:8
+int urec(int n) { return n ? urec(n - 1) + ug : 0; }
+
+// ccoup unmanaged global u.c:9-u.c:9
+int uv = 5, uw;
+
+// ccoup unmanaged function u.c:10-u.c:10
+static int uhelp(int x) { return x; }
+
+// ccoup unmanaged function u.c:11-u.c:11
+int utwice(int x) { return uhelp(x) * 2; }
+
+// ccoup unmanaged global u.c:12-u.c:12
+int uval = 7;
+
+// ccoup unmanaged struct u2.c:1-u2.c:1
+typedef struct utw { int b; } utw_t;
+
+// ccoup unmanaged function u2.c:2-u2.c:2
+int utw(utw_t *t) { return t->b; }
+
+// ccoup unmanaged struct u2.c:3-u2.c:3
+typedef struct uq { int c; } uq_t;
+
+// ccoup unmanaged function um.c:4-um.c:4
+void um(struct vec *v) { um_old(v); }
+
+// ccoup unmanaged function um.c:6-um.c:6
+void um_old(struct vec *v) { vec_push(v, 1); }
+=== path: prefix vec_
+// ccoup view XXXXXXXX: prefix vec_ (6 declarations)
+
+// ccoup demo function vec_bad
+static int vec_bad(struct vec *v) { return v->len + ; }
+
+// ccoup demo function vec_bad2
+static int vec_bad2(struct vec *v, ) { return v->len; }
+
+// ccoup demo function vec_grow
+static void vec_grow(struct vec *v)
+{
+    v->cap = v->cap ? v->cap * 2 : 4;
+    v->data = realloc(v->data, v->cap * sizeof *v->data);
+}
+
+// ccoup demo global vec_pushes
+/* Counts pushes. */
+int vec_pushes;
+
+// ccoup demo function vec_fill
+void vec_fill(struct vec *v) { vec_push(v, 1); }
+
+// ccoup demo function vec_push
+/* Adds one. */
+void vec_push(struct vec *v, int x)
+{
+    if (v->len == v->cap)
+        vec_grow(v);
+    v->data[v->len++] = x;
+    vec_pushes++;
+}
+=== path: prefix nothing
+// ccoup view XXXXXXXX: prefix nothing (0 declarations)
+=== path: with_dep vec_push
+// ccoup view XXXXXXXX: with_dep vec_push (4 declarations)
+
+// ccoup demo struct vec
+/* A vector. */
+struct vec { int *data; size_t len, cap; };
+
+// ccoup demo function vec_grow
+static void vec_grow(struct vec *v)
+{
+    v->cap = v->cap ? v->cap * 2 : 4;
+    v->data = realloc(v->data, v->cap * sizeof *v->data);
+}
+
+// ccoup demo global vec_pushes
+/* Counts pushes. */
+int vec_pushes;
+
+// ccoup demo function vec_push
+/* Adds one. */
+void vec_push(struct vec *v, int x)
+{
+    if (v->len == v->cap)
+        vec_grow(v);
+    v->data[v->len++] = x;
+    vec_pushes++;
+}
+=== path: depends_on vec_push
+// ccoup view XXXXXXXX: depends_on vec_push (4 declarations)
+
+// ccoup demo function main
+/* The program. */
+int main(void)
+{
+    struct vec v = {0};
+    for (int i = 0; i < 10; i++)
+        vec_push(&v, i);
+    say_hello();
+    printf("len=%zu pushes=%d\n", v.len, vec_pushes);
+    return 0;
+}
+
+// ccoup demo function vec_fill
+void vec_fill(struct vec *v) { vec_push(v, 1); }
+
+// ccoup demo function vec_push
+/* Adds one. */
+void vec_push(struct vec *v, int x)
+{
+    if (v->len == v->cap)
+        vec_grow(v);
+    v->data[v->len++] = x;
+    vec_pushes++;
+}
+
+// ccoup unmanaged function um.c:6-um.c:6
+void um_old(struct vec *v) { vec_push(v, 1); }
+=== path: related_to vec_push
+// ccoup view XXXXXXXX: related_to vec_push (7 declarations)
+
+// ccoup demo struct vec
+/* A vector. */
+struct vec { int *data; size_t len, cap; };
+
+// ccoup demo function vec_grow
+static void vec_grow(struct vec *v)
+{
+    v->cap = v->cap ? v->cap * 2 : 4;
+    v->data = realloc(v->data, v->cap * sizeof *v->data);
+}
+
+// ccoup demo global vec_pushes
+/* Counts pushes. */
+int vec_pushes;
+
+// ccoup demo function main
+/* The program. */
+int main(void)
+{
+    struct vec v = {0};
+    for (int i = 0; i < 10; i++)
+        vec_push(&v, i);
+    say_hello();
+    printf("len=%zu pushes=%d\n", v.len, vec_pushes);
+    return 0;
+}
+
+// ccoup demo function vec_fill
+void vec_fill(struct vec *v) { vec_push(v, 1); }
+
+// ccoup demo function vec_push
+/* Adds one. */
+void vec_push(struct vec *v, int x)
+{
+    if (v->len == v->cap)
+        vec_grow(v);
+    v->data[v->len++] = x;
+    vec_pushes++;
+}
+
+// ccoup unmanaged function um.c:6-um.c:6
+void um_old(struct vec *v) { vec_push(v, 1); }
+=== path: related_to ping
+// ccoup view XXXXXXXX: related_to ping (2 declarations)
+
+// ccoup demo function ping
+int ping(int n) { return n ? pong(n - 1) : 0; }
+
+// ccoup demo function pong
+int pong(int n) { return n ? ping(n - 1) : 1; }
+=== path: depends_on item
+// ccoup view XXXXXXXX: depends_on item (2 declarations)
+
+// ccoup demo struct item
+struct item { int n; };
+
+// ccoup demo function item
+int item(struct item *it) { return it->n; }
+=== path: with_dep item
+// ccoup view XXXXXXXX: with_dep item (2 declarations)
+
+// ccoup demo struct item
+struct item { int n; };
+
+// ccoup demo function item
+int item(struct item *it) { return it->n; }
+=== path: depends_on MODE_A
+// ccoup view XXXXXXXX: depends_on MODE_A (3 declarations)
+
+// ccoup demo enum mode
+/* Modes. */
+enum mode { MODE_A, MODE_B };
+
+// ccoup demo typedef mode_t2
+/* A mode. */
+typedef enum mode mode_t2;
+
+// ccoup demo function get_mode
+mode_t2 get_mode(void) { return MODE_A; }
+=== path: depends_on mode_t2
+// ccoup view XXXXXXXX: depends_on mode_t2 (2 declarations)
+
+// ccoup demo typedef mode_t2
+/* A mode. */
+typedef enum mode mode_t2;
+
+// ccoup demo function get_mode
+mode_t2 get_mode(void) { return MODE_A; }
+=== path: depends_on utw_t
+// ccoup view XXXXXXXX: depends_on utw_t (2 declarations)
+
+// ccoup unmanaged typedef u2.c:1-u2.c:1
+typedef struct utw { int b; } utw_t;
+
+// ccoup unmanaged function u2.c:2-u2.c:2
+int utw(utw_t *t) { return t->b; }
+=== path: with_dep utw
+// ccoup view XXXXXXXX: with_dep utw (2 declarations)
+
+// ccoup unmanaged struct u2.c:1-u2.c:1
+typedef struct utw { int b; } utw_t;
+
+// ccoup unmanaged function u2.c:2-u2.c:2
+int utw(utw_t *t) { return t->b; }
+=== path: with_dep utw_t
+// ccoup view XXXXXXXX: with_dep utw_t (1 declarations)
+
+// ccoup unmanaged typedef u2.c:1-u2.c:1
+typedef struct utw { int b; } utw_t;
+=== path: depends_on um_old
+// ccoup view XXXXXXXX: depends_on um_old (2 declarations)
+
+// ccoup unmanaged function um.c:4-um.c:4
+void um(struct vec *v) { um_old(v); }
+
+// ccoup unmanaged function um.c:6-um.c:6
+void um_old(struct vec *v) { vec_push(v, 1); }
+=== path: with_dep urec
+// ccoup view XXXXXXXX: with_dep urec (2 declarations)
+
+// ccoup unmanaged global u.c:4-u.c:4
+static int ug = 3;
+
+// ccoup unmanaged function u.c:8-u.c:8
+int urec(int n) { return n ? urec(n - 1) + ug : 0; }
+=== path: depends_on urec
+// ccoup view XXXXXXXX: depends_on urec (1 declarations)
+
+// ccoup unmanaged function u.c:8-u.c:8
+int urec(int n) { return n ? urec(n - 1) + ug : 0; }
+=== path: depends_on signature
+// ccoup view XXXXXXXX: depends_on signature (1 declarations)
+
+// ccoup demo function signature
+int signature(void) { return start_level; }
+=== path: depends_on start_level
+// ccoup view XXXXXXXX: depends_on start_level (2 declarations)
+
+// ccoup demo global start_level
+/* Where it starts. */
+int start_level = 3;
+
+// ccoup demo function signature
+int signature(void) { return start_level; }
+=== path: with_dep vec_bad2
+// ccoup view XXXXXXXX: with_dep vec_bad2 (2 declarations)
+
+// ccoup demo struct vec
+/* A vector. */
+struct vec { int *data; size_t len, cap; };
+
+// ccoup demo function vec_bad2
+static int vec_bad2(struct vec *v, ) { return v->len; }
+=== /src/demo.c
+// ccoup view XXXXXXXX: module demo (17 declarations)
+
+// ccoup demo struct item
+struct item { int n; };
+
+// ccoup demo struct vec
+/* A vector. */
+struct vec { int *data; size_t len, cap; };
+
+// ccoup demo enum mode
+/* Modes. */
+enum mode { MODE_A, MODE_B };
+
+// ccoup demo typedef mode_t2
+/* A mode. */
+typedef enum mode mode_t2;
+
+// ccoup demo function vec_bad
+static int vec_bad(struct vec *v) { return v->len + ; }
+
+// ccoup demo function vec_bad2
+static int vec_bad2(struct vec *v, ) { return v->len; }
+
+// ccoup demo function vec_grow
+static void vec_grow(struct vec *v)
+{
+    v->cap = v->cap ? v->cap * 2 : 4;
+    v->data = realloc(v->data, v->cap * sizeof *v->data);
+}
+
+// ccoup demo global start_level
+/* Where it starts. */
+int start_level = 3;
+
+// ccoup demo global vec_pushes
+/* Counts pushes. */
+int vec_pushes;
+
+// ccoup demo function get_mode
+mode_t2 get_mode(void) { return MODE_A; }
+
+// ccoup demo function item
+int item(struct item *it) { return it->n; }
+
+// ccoup demo function main
+/* The program. */
+int main(void)
+{
+    struct vec v = {0};
+    for (int i = 0; i < 10; i++)
+        vec_push(&v, i);
+    say_hello();
+    printf("len=%zu pushes=%d\n", v.len, vec_pushes);
+    return 0;
+}
+
+// ccoup demo function ping
+int ping(int n) { return n ? pong(n - 1) : 0; }
+
+// ccoup demo function pong
+int pong(int n) { return n ? ping(n - 1) : 1; }
+
+// ccoup demo function signature
+int signature(void) { return start_level; }
+
+// ccoup demo function vec_fill
+void vec_fill(struct vec *v) { vec_push(v, 1); }
+
+// ccoup demo function vec_push
+/* Adds one. */
+void vec_push(struct vec *v, int x)
+{
+    if (v->len == v->cap)
+        vec_grow(v);
+    v->data[v->len++] = x;
+    vec_pushes++;
+}
+=== /src.c
+// ccoup view XXXXXXXX: src (18 declarations)
+
+// ccoup demo struct item
+struct item { int n; };
+
+// ccoup demo struct vec
+/* A vector. */
+struct vec { int *data; size_t len, cap; };
+
+// ccoup demo enum mode
+/* Modes. */
+enum mode { MODE_A, MODE_B };
+
+// ccoup demo typedef mode_t2
+/* A mode. */
+typedef enum mode mode_t2;
+
+// ccoup demo function vec_bad
+static int vec_bad(struct vec *v) { return v->len + ; }
+
+// ccoup demo function vec_bad2
+static int vec_bad2(struct vec *v, ) { return v->len; }
+
+// ccoup demo function vec_grow
+static void vec_grow(struct vec *v)
+{
+    v->cap = v->cap ? v->cap * 2 : 4;
+    v->data = realloc(v->data, v->cap * sizeof *v->data);
+}
+
+// ccoup demo global start_level
+/* Where it starts. */
+int start_level = 3;
+
+// ccoup demo global vec_pushes
+/* Counts pushes. */
+int vec_pushes;
+
+// ccoup demo function get_mode
+mode_t2 get_mode(void) { return MODE_A; }
+
+// ccoup demo function item
+int item(struct item *it) { return it->n; }
+
+// ccoup demo function main
+/* The program. */
+int main(void)
+{
+    struct vec v = {0};
+    for (int i = 0; i < 10; i++)
+        vec_push(&v, i);
+    say_hello();
+    printf("len=%zu pushes=%d\n", v.len, vec_pushes);
+    return 0;
+}
+
+// ccoup demo function ping
+int ping(int n) { return n ? pong(n - 1) : 0; }
+
+// ccoup demo function pong
+int pong(int n) { return n ? ping(n - 1) : 1; }
+
+// ccoup demo function signature
+int signature(void) { return start_level; }
+
+// ccoup demo function vec_fill
+void vec_fill(struct vec *v) { vec_push(v, 1); }
+
+// ccoup demo function vec_push
+/* Adds one. */
+void vec_push(struct vec *v, int x)
+{
+    if (v->len == v->cap)
+        vec_grow(v);
+    v->data[v->len++] = x;
+    vec_pushes++;
+}
+
+// ccoup lib_1 function one
+int one(void) { return 1; }
+=== ls /query
+depends_on
+failed
+module
+prefix
+related_to
+saved
+src.c
+with_dep
+=== an error
+// ccoup view XXXXXXXX: prefix vec_push (2 declarations)
+
+// ccoup demo global vec_pushes
+/* Counts pushes. */
+int vec_pushes;
+
+// ccoup demo function vec_push
+// ccoup error line 6: syntax error on ; (expected '<statement>'):
+// ccoup error line 2: unfinished compound statement
+/* Adds one. */
+void vec_push(struct vec *v, int x)
+{
+    if (v->len == v->cap)
+        vec_grow(v);
+    v->data[v->len++] = x;
+    vec_pushes += ;
+}
+=== an error with query
+// ccoup view XXXXXXXX: prefix vec_push (2 declarations)
+
+// ccoup demo global vec_pushes
+/* Counts pushes. */
+int vec_pushes;
+
+// ccoup demo function vec_push
+// ccoup error line 6: syntax error on ; (expected '<statement>'):
+// ccoup error line 2: unfinished compound statement
+/* Adds one. */
+void vec_push(struct vec *v, int x)
+{
+    if (v->len == v->cap)
+        vec_grow(v);
+    v->data[v->len++] = x;
+    vec_pushes += ;
+}
