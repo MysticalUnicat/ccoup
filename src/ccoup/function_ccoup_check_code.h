@@ -10,7 +10,7 @@
 #include "function_ccoup_lacks_header.h"
 #include "function_ccoup_note_unknown.h"
 #include "function_ccoup_planned_text.h"
-/* Find the errors in an unmanaged file as it will be. Returns 1 if it cannot be parsed, and
+/* Find the errors in a file with this text, and with the planned files. Returns 1 if it cannot be parsed, and
  * c->messages says why. */
 static int ccoup_check_code(struct ccoup_check *c, const char *path, const char *text) {
   struct ccoup_parse_options options = {

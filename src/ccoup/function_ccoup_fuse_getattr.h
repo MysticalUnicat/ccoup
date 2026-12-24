@@ -25,12 +25,13 @@
 #include "function_ccoup_is_own_request.h"
 #include "function_ccoup_is_virtual.h"
 #include "function_ccoup_new_view.h"
+#include "function_ccoup_read_errors.h"
 #include "function_ccoup_read_failed.h"
 #include "function_ccoup_read_saved.h"
 #include "function_ccoup_rel.h"
 #include "function_ccoup_virtual_kind.h"
 static int ccoup_fuse_getattr(const char *path, struct stat *st, struct fuse_file_info *fi) {
-  char name[NAME_MAX + 1];
+  char name[PATH_MAX];
   struct ccoup_settings settings;
   const struct ccoup_view_handle *h = fi ? ccoup_handle_of(fi) : NULL;
   if (h && h->fd >= 0) {
@@ -58,6 +59,18 @@ static int ccoup_fuse_getattr(const char *path, struct stat *st, struct fuse_fil
     st->st_mode = S_IFREG | 0200;
     st->st_size = h && h->is_dirty ? (off_t)h->b.len : 0;
     return 0;
+  }
+  if (kind == CCOUP_V_ERRORS_FILE) {
+    if (ccoup_is_own_request()) {
+      return -EDEADLK;
+    }
+    struct ccoup_buf b = {0};
+    int rc = h ? 0 : ccoup_read_errors(name, &b);
+    st->st_nlink = 1;
+    st->st_mode = S_IFREG | 0444;
+    st->st_size = (off_t)(h ? h->b.len : b.len);
+    free(b.data);
+    return rc;
   }
   if (kind == CCOUP_V_VIEW || kind == CCOUP_V_FAILED_FILE || kind == CCOUP_V_SAVED_FILE ||
       kind == CCOUP_V_CHECKED_FILE) {

@@ -9,6 +9,9 @@ enum ccoup_vkind {
   CCOUP_V_MODULES,      /* /query/module, also below settings */
   CCOUP_V_VIEW,         /* /query/<type>/<name>.c, /query/module/<module>.c, /query/src.c,
                          * the same below settings, /src/<module>.c or /src.c */
+  CCOUP_V_ERRORS,       /* /query/errors */
+  CCOUP_V_ERRORS_DIR,   /* /query/errors/<directory of the project> */
+  CCOUP_V_ERRORS_FILE,  /* /query/errors/<file of the project> */
   CCOUP_V_FAILED,       /* /query/failed */
   CCOUP_V_FAILED_VIEW,  /* /query/failed/<id> */
   CCOUP_V_FAILED_FILE,  /* /query/failed/<id>/<file> */

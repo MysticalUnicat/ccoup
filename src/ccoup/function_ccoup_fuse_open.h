@@ -16,12 +16,13 @@
 #include "function_ccoup_is_virtual.h"
 #include "function_ccoup_open_real.h"
 #include "function_ccoup_open_view.h"
+#include "function_ccoup_read_errors.h"
 #include "function_ccoup_read_failed.h"
 #include "function_ccoup_read_saved.h"
 #include "function_ccoup_rel.h"
 #include "function_ccoup_virtual_kind.h"
 static int ccoup_fuse_open(const char *path, struct fuse_file_info *fi) {
-  char name[NAME_MAX + 1];
+  char name[PATH_MAX];
   struct ccoup_settings settings;
   enum ccoup_vkind kind = ccoup_virtual_kind(path, name, sizeof name, &settings);
   if (kind == CCOUP_V_NONE && !ccoup_is_virtual(path)) {
@@ -31,7 +32,7 @@ static int ccoup_fuse_open(const char *path, struct fuse_file_info *fi) {
     return -ELOOP;
   }
   if (kind != CCOUP_V_VIEW && kind != CCOUP_V_FAILED_FILE && kind != CCOUP_V_SAVED_FILE && kind != CCOUP_V_CHECK_FILE &&
-      kind != CCOUP_V_CHECKED_FILE) {
+      kind != CCOUP_V_CHECKED_FILE && kind != CCOUP_V_ERRORS_FILE) {
     return kind == CCOUP_V_NONE ? -ENOENT : -EISDIR;
   }
   if (ccoup_is_own_request()) {
@@ -56,6 +57,7 @@ static int ccoup_fuse_open(const char *path, struct fuse_file_info *fi) {
   int rc = kind == CCOUP_V_FAILED_FILE            ? ccoup_read_failed(name, &h->b, 1)
            : kind == CCOUP_V_SAVED_FILE           ? ccoup_read_saved(name, &h->b, 0)
            : kind == CCOUP_V_CHECKED_FILE         ? ccoup_read_saved(name, &h->b, 1)
+           : kind == CCOUP_V_ERRORS_FILE          ? ccoup_read_errors(name, &h->b)
            : kind == CCOUP_V_CHECK_FILE           ? 0
            : is_writable && (fi->flags & O_TRUNC) ? 0
                                                   : ccoup_open_view(name, &settings, &h->b);

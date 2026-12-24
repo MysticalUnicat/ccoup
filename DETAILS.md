@@ -106,12 +106,13 @@ Everything in the project is passed through read/write. Added on top:
     /query/src.c                 all managed declarations
     /src/<module>.c              the same as /query/module/<module>.c
     /src.c                       the same as /query/src.c
+    /query/errors/<file>         the errors in a file of the project (see "Errors in a file")
     /query/failed/<id>/          what could not be saved, and why
     /query/saved/<id>/report     what the last save of a view changed, and errors
     /query/check/<id>.c          write a view here to find out what saving it would do,
     /query/checked/<id>/report   which is then here (see "Finding out what a save would do")
 
-These are views: declarations from many files, each preceded by
+All but the last five are views: declarations from many files, each preceded by
 `// ccoup <module> <type> <name>`, for example `// ccoup demo function vec_push`.
 Saving one changes the declarations, see below. Views are made anew whenever they are
 opened.
@@ -146,7 +147,9 @@ does not contain `foo`, `with_dep/foo.c` lacks it without saying so.) This also 
   elsewhere
 - files that need a `-D` option that was not given
 
-Change such files themselves. `ccoup decls <project-dir> <file>` tells what is wrong with one.
+Change such files themselves. `/query/errors/src/unmanaged/<file>` tells what is wrong with one,
+see below. Without a mount, `ccoup decls <project-dir> src/unmanaged/<file>` does, with the same
+`-D` options.
 
 Functions and globals appear once, as their definition in `src/<module>/`; their
 forward declarations in `include/` are never shown. `#include` lines, `#pragma once`
@@ -154,6 +157,39 @@ and empty `// ccoup` lines are left out of the query output; the files themselve
 keep them.
 
 See `example/demo` for a small sample project.
+
+### Errors in a file
+
+`/query/errors/<file>` has the errors in a file of the project. `<file>` is its path in the
+project, for managed and unmanaged files alike. A `// ccoup unparsed` line gives the path in
+`src/unmanaged/`, so that has to be put before it:
+
+    $ cat /query/errors/src/unmanaged/syn.c
+    src/unmanaged/syn.c:1:24: syntax error on } (expected '}'):
+    src/unmanaged/syn.c:1:24: syntax error on } (expected '<statement>'):
+    src/unmanaged/syn.c:2:1: syntax error on int (expected '<statement>'):
+    src/unmanaged/syn.c:1:13: unfinished compound statement
+
+- These are MIR's messages, as `<path>:<line>:<column>: <message>`. The path is where the error
+  is, which can be a header: relative to the project, or `<header.h>` for a system header. A
+  message without a place has only the path of the file asked for.
+- If there are none, it has the names that nothing declares, as
+  `<path>:<line>: nothing declares <name>`. Only names in the file itself are looked at: ask for
+  the errors of a header that it includes to see those in there.
+- If there are none of those either, it is empty. Errors that are only about types are left out;
+  `ccoup deps` prints them.
+
+The file is parsed as it is on disk, with its own `#include` lines and the `-D` options of the
+mount. So a managed file that lacks an `#include` after it was changed by hand has errors here,
+although saving it in a view would add the line. The errors are worked out whenever the file is
+read, so they are never out of date. For a large file that can take a few seconds, and other
+queries wait meanwhile.
+
+There is one for each `.c` and `.h` file right in `src/<module>/` or `include/<module>/`,
+whatever its name, and anywhere in `src/unmanaged/`, but not for links and names that start with
+a dot. They are read-only. If the file itself cannot be read, its errors cannot either. The
+directories that lead to such files are there too, but are listed as empty: finding the sizes of
+the errors files would parse the whole project whenever something walks the mount.
 
 ## How much a view shows
 
@@ -211,8 +247,9 @@ A declaration that is not shown in full has its level after its marker:
 The first line has the settings that are not the default, as `targets`, `users` and `uses`,
 in that order. A setting for something a query does not have, like `users` for `with_dep`,
 changes nothing else. Settings directories have the query types, `module` and `src.c`, but
-not `failed`, `saved`, `check` and `checked`; they are not listed in `/query`. A setting that does not exist, or
-one given twice, is no path in the mount, and makes `ccoup query` exit with status 2.
+not `errors`, `failed`, `saved`, `check` and `checked`; they are not listed in `/query`. A setting
+that does not exist, or one given twice, is no path in the mount, and makes `ccoup query` exit
+with status 2.
 
 ## Promoting unmanaged code
 
@@ -311,9 +348,10 @@ changed are written, and their `#include` lines are worked out again.
 - Unmanaged code replaces the lines it was read from.
 - Managed code with errors is saved too, and keeps the `#include` lines it had. The errors
   are in the view the next time it is read, as `// ccoup error` lines, which are
-  never saved. Without a mount, only the output of `ccoup save` has them.
+  never saved. Without a mount, only the output of `ccoup save` has them. After the file itself is
+  changed, or the project is mounted again, only `/query/errors/<file>` has them.
 - An unmanaged file is not saved with a syntax error, see below. Names that nothing declares
-  are, and are only told by `ccoup save` and in `/query/saved/<id>/report`.
+  are, and are told by `ccoup save`, in `/query/saved/<id>/report` and in `/query/errors/<file>`.
 
 A save is refused as a whole, and changes nothing, if it makes no sense: two
 definitions below one marker, for example, or a name that is already taken.
@@ -327,7 +365,7 @@ it would be in the new file:
     src/unmanaged/um.c: line 7: syntax error on int (expected '<statement>'):
 
 Unmanaged files that a save does not change are not checked. If it breaks one, for example by
-changing a header, that is no longer shown.
+changing a header, that is no longer shown, and `/query/errors/<file>` tells why.
 
 A rename still misses what a view does not show: macros, and prototypes written by hand
 in unmanaged files. If one of those uses an unmanaged typedef, renaming that everywhere would

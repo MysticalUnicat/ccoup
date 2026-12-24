@@ -3,7 +3,7 @@
 #include <stddef.h>
 #include "ccoup/struct_ccoup_buf.h"
 #include "ccoup/struct_ccoup_planned_file.h"
-/* For checking unmanaged files as they will be after a save. */
+/* For checking files as they are, or as they will be after a save. */
 struct ccoup_check {
   struct ccoup_planned_file *files;
   size_t n_files;

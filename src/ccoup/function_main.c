@@ -51,6 +51,7 @@
  *   /query/related_to/<name>.c   all of those
  *   /query/module/<module>.c     everything in a module, also /src/<module>.c
  *   /query/src.c                 everything managed, also /src.c
+ *   /query/errors/<file>         the errors in a .c or .h file of the project, as it is now
  *   /query/failed/<id>/          what could not be saved, and why
  *   /query/saved/<id>/report     what the last save of a view changed, and errors
  *   /query/check/<id>.c          write a view here to find out what saving it would do,

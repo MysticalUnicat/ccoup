@@ -33,12 +33,12 @@ static int ccoup_check_unmanaged(const struct ccoup_edit *managed, size_t n_mana
     if (i && strcmp(unmanaged[i - 1].old->path, path) == 0) {
       continue;
     }
-    int line = 0, found = ccoup_check_code(&c, path, ccoup_change_find(plan, path)->text);
+    int line = 0, column, found = ccoup_check_code(&c, path, ccoup_change_find(plan, path)->text);
     rc = found < 0 ? found : 0;
     int is_unchecked = found == 1 && ccoup_lacks_header(&c.messages);
     for (const char *s = found == 1 ? c.messages.data : "", *end; !rc && *s; s = end + (*end == '\n')) {
       end = s + strcspn(s, "\n");
-      const char *message = ccoup_message_place(file, &line, &c, s);
+      const char *message = ccoup_message_place(file, &line, &column, &c, s);
       int n = (int)(end - message);
       const char *name = strncmp(message, "error in opening file ", 22) == 0 ? message + 22 : NULL;
       struct ccoup_buf out = {0};

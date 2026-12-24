@@ -38,6 +38,7 @@ The mount shows the project itself, plus:
     /query/related_to/<name>.c   all of those
     /query/module/<module>.c     a whole module, also /src/<module>.c
     /query/src.c                 all modules, also /src.c
+    /query/errors/<file>         the errors in a file of the project, like src/unmanaged/hello.c
     /query/saved/<id>/report     what the last save of a view changed, and errors
     /query/check/<id>.c          write a view here to find out what saving it would do,
     /query/checked/<id>/report   which is then here
@@ -72,7 +73,15 @@ Edit a view and save it to change the code:
 Managed code with errors is saved, and the errors are shown in the view. (Without a mount,
 only `ccoup save` tells them.) Unmanaged files with a syntax error are neither shown nor saved;
 a view has a line `// ccoup unparsed <file>` for those that contain its name. Names that nothing
-declares are no reason to refuse unmanaged code, but only `ccoup save` tells them.
+declares are no reason to refuse unmanaged code, but views do not tell them: `ccoup save` does.
+
+`/query/errors/<file>` has the errors in a `.c` or `.h` file as it is now, managed or not, as
+`<path>:<line>:<column>: <message>`, or the names that nothing declares. `<file>` is its path in
+the project, so put `src/unmanaged/` before the one in a `// ccoup unparsed` line:
+
+    cat /query/errors/src/unmanaged/hello.c
+
+It is empty if there are none. Errors that are only about types are left out.
 
 A save that makes no sense, or whose files have changed since the view was read, is refused
 as a whole. `/query/failed/<id>/` then has the `reason`, and `base.c`, `yours.c` and

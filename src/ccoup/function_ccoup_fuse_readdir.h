@@ -29,10 +29,10 @@ static int ccoup_fuse_readdir(const char *path, void *dbuf, fuse_fill_dir_t fill
   (void)off;
   (void)fi;
   (void)flags;
-  char name[NAME_MAX + 1];
+  char name[PATH_MAX];
   enum ccoup_vkind kind = ccoup_virtual_kind(path, name, sizeof name, NULL);
   if (kind == CCOUP_V_VIEW || kind == CCOUP_V_FAILED_FILE || kind == CCOUP_V_SAVED_FILE || kind == CCOUP_V_PROJECT ||
-      kind == CCOUP_V_CHECK_FILE || kind == CCOUP_V_CHECKED_FILE) {
+      kind == CCOUP_V_CHECK_FILE || kind == CCOUP_V_CHECKED_FILE || kind == CCOUP_V_ERRORS_FILE) {
     return -ENOTDIR;
   }
   if (kind == CCOUP_V_NONE && ccoup_is_virtual(path)) {
@@ -44,7 +44,7 @@ static int ccoup_fuse_readdir(const char *path, void *dbuf, fuse_fill_dir_t fill
     fill(dbuf, ".", NULL, 0, 0);
     fill(dbuf, "..", NULL, 0, 0);
     /* Any name works in these, so those are not listed; nor are settings, nor what is
-     * in /query/check. */
+     * in /query/check and /query/errors. */
     if (kind == CCOUP_V_QUERY || kind == CCOUP_V_SETTINGS) {
       if (kind == CCOUP_V_QUERY) {
         fill(dbuf, "check", NULL, 0, 0);
@@ -54,6 +54,7 @@ static int ccoup_fuse_readdir(const char *path, void *dbuf, fuse_fill_dir_t fill
         fill(dbuf, *t, NULL, 0, 0);
       }
       if (kind == CCOUP_V_QUERY) {
+        fill(dbuf, "errors", NULL, 0, 0);
         fill(dbuf, "failed", NULL, 0, 0);
       }
       fill(dbuf, "module", NULL, 0, 0);

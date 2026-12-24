@@ -7,17 +7,32 @@
 #include "ccoup/enum_ccoup_vkind.h"
 #include "ccoup/global_ccoup_query_types.h"
 #include "ccoup/struct_ccoup_settings.h"
+#include "function_ccoup_errors_kind.h"
 #include "function_ccoup_is_module.h"
 #include "function_ccoup_read_setting.h"
 #include "function_ccoup_skip_dir.h"
 /* For CCOUP_V_VIEW, copies the query into rest, as in struct ccoup_view; for the ones
- * under /query/failed, /query/saved, /query/check and /query/checked, what follows that.
+ * under /query/errors, /query/failed, /query/saved, /query/check and /query/checked, what
+ * follows that. Only a path in /query/errors can be longer than NAME_MAX.
  * settings, if not NULL, gets those of the directories in /query that the path is in. */
 static enum ccoup_vkind ccoup_virtual_kind(const char *path, char *rest, size_t size, struct ccoup_settings *settings) {
   const char *s;
   struct ccoup_settings got = {0};
   if (settings) {
     *settings = got;
+  }
+  if (strcmp(path, "/query/errors") == 0) {
+    return CCOUP_V_ERRORS;
+  }
+  if ((s = ccoup_skip_dir(path, "/query/errors"))) {
+    if (strlen(s) >= size) {
+      return CCOUP_V_NONE;
+    }
+    snprintf(rest, size, "%s", s);
+    return ccoup_errors_kind(s);
+  }
+  if (size > NAME_MAX + 1) {
+    size = NAME_MAX + 1; /* a view with a longer query could not be saved */
   }
   if (strcmp(path, "/src.c") == 0 || strcmp(path, "/query/src.c") == 0) {
     snprintf(rest, size, "src");
@@ -80,7 +95,7 @@ static enum ccoup_vkind ccoup_virtual_kind(const char *path, char *rest, size_t 
     return CCOUP_V_NONE;
   }
   /* Settings are directories that come first. What is below them is as in /query, but for
-   * failed and saved. */
+   * errors, failed, saved, check and checked. */
   if (memchr(s, '=', strcspn(s, "/"))) {
     char plain[PATH_MAX];
     for (size_t n; memchr(s, '=', n = strcspn(s, "/")); s += n + 1) {
