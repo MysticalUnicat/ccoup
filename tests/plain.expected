@@ -1535,6 +1535,7 @@ int one(void) { return 1; }
 check
 checked
 depends_on
+errors
 failed
 module
 prefix

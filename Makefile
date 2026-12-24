@@ -47,6 +47,7 @@ test: ccoup
 	sh tests/levels.sh
 	sh tests/levels_save.sh
 	sh tests/check.sh
+	sh tests/errors.sh
 
 clean:
 	rm -rf build ccoup

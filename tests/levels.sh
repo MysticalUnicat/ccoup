@@ -371,14 +371,14 @@ for d in colour=full users=big users= users=Signature =full users users=full/use
 done
 
 # 15. What is listed.
-[ "$(ls -A "$m/query" | tr '\n' ' ')" = 'check checked depends_on failed module prefix related_to saved src.c with_dep ' ] ||
+[ "$(ls -A "$m/query" | tr '\n' ' ')" = 'check checked depends_on errors failed module prefix related_to saved src.c with_dep ' ] ||
     fail "ls query: $(ls -A "$m/query")"
 for d in users=signature targets=marker uses=full detail=signature/targets=marker users=signature/uses=marker/targets=full; do
     [ -d "$m/query/$d" ] || fail "$d is not a directory"
     [ "$(ls -A "$m/query/$d" | tr '\n' ' ')" = 'depends_on module prefix related_to src.c with_dep ' ] ||
         fail "ls $d: $(ls -A "$m/query/$d")"
     [ "$(ls -A "$m/query/$d/module" | tr '\n' ' ')" = 'demo.c lib_1.c ' ] || fail "ls $d/module: $(ls -A "$m/query/$d/module")"
-    for f in failed saved check checked; do
+    for f in errors failed saved check checked; do
         ls -d "$m/query/$d/$f" > /dev/null 2> "$work/err" && fail "$d/$f exists"
         grep -q 'No such file' "$work/err" || fail "$d/$f: $(cat "$work/err")"
     done
