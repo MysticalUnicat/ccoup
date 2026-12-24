@@ -3,10 +3,9 @@
 From the design note `CCOUP_save_preview` (number 3, version 1). The note is in `docs/`,
 which is not in git, so what matters of it is repeated here.
 
-**Needs the proposal `command-save`**, which adds `ccoup save`, its report, content ids and
-`/query/saved/<id>/report`. That is in the branch `command-save`, in
-`proposals/command-save/proposal.md`. It has to be merged, and `main` merged into this
-branch, before work on this starts.
+It builds on `command-save` (`ccoup save`, its report, content ids, `/query/saved/<id>/report`,
+the check of unmanaged code) and `detail-levels` (settings and levels in views), which are both
+in `main`.
 
 ## Problem
 
@@ -30,15 +29,19 @@ The same lines as that of a save, in the same order:
     new <path>
     deleted <path>
     error <marker>: <message>
+    error <file>: line <n>: <message>
 
-and for managed files that the save does not edit itself, but whose `#include` lines it would
+(the last for unmanaged code, as `ccoup save` gives it: names that nothing declares, and
+`#include` lines that are not found), and for managed files that the save does not edit itself, but whose `#include` lines it would
 change, whether or not they are in the view:
 
     error <path>: <message>
 
 such as callers that still use the old name of a function. Errors those files have already
 are left out. If the save would be refused, the report is only its reasons, with `refused `
-before each line.
+before each line. That includes everything that refuses a real save: a stale view, blocks that
+are not full and were changed, settings in the first line that don't exist, and a syntax error
+that the save would leave in an unmanaged file.
 
 While planning, `ccoup_refresh_includes` already works out the errors of those files, as
 they would be, and throws them away. Files that have any are looked at once more as they are
@@ -52,7 +55,8 @@ cases, which `DETAILS.md` has to list:
   struct without a member: a save doesn't look at them
 - managed files that include a header Ccoup doesn't know, such as `<fuse3/fuse.h>`: names that
   are declared nowhere are not reported for those
-- unmanaged files
+- unmanaged files that the save does not change, also when it changes a header they include,
+  as `ccoup save` doesn't check those either
 
 `ccoup save --check` prints the report to stdout, and exits with 0 if the view would be
 saved, 1 if it would be refused, and 2 if called wrongly. Unlike the reasons of a real save,
@@ -74,14 +78,16 @@ Now, `ccoup_save_edits` plans and writes in one go, and `ccoup_restore_removed` 
 removed. So:
 
 - Planning is separated from writing, and from updating the view and the remembered errors.
+- `ccoup_check_levels` still comes first, before anything is restored, as now.
 - What is restored goes into a change list of its own, the **base**. Everything that planning
   reads from the project is read through it: a file in the base has the text it has there.
   Planning reads files in `ccoup_identify`, `ccoup_plan_managed`, `ccoup_compose_header`,
   `ccoup_plan_removal`, `ccoup_plan_unmanaged` and `ccoup_refresh_includes`, and looks whether
   they exist in `ccoup_start_edit`, `ccoup_is_taken` and `ccoup_find_bare_header`. Names are
   looked up in `ccoup_find_managed`, `ccoup_include_path`, `ccoup_old_includes` and
-  `ccoup_add_enums`, and `ccoup_refresh_includes` lists the files to look at from the disk. This
-  list may not be complete; the rule counts.
+  `ccoup_add_enums`, and `ccoup_refresh_includes` lists the files to look at from the disk. The
+  check of unmanaged code, `ccoup_check_unmanaged`, gives the parser the planned files through
+  its hook; it gets the base with the plan on top. This list may not be complete; the rule counts.
 - What is written in the end is the base with the plan on top of it, in one go. The report
   compares that with the disk. If a file is looked at for both, the last result counts.
 
@@ -90,11 +96,13 @@ that restores a declaration and is then refused leaves the restored files behind
 a refused save should change nothing.
 
 Without a mount, a check takes the lock of `command-save` on the project directory too, so
-that it doesn't see a save half done.
+that it doesn't see a save half done. Like `ccoup save`, it makes the view again from its first
+line, with the settings there, and compares content ids.
 
 ### In the mount
 
-- `/query/check` and `/query/checked` are listed in `/query`.
+- `/query/check` and `/query/checked` are listed in `/query`, and not in settings directories,
+  which don't have `failed` or `saved` either. Views with settings are checked there too, by id.
 - `/query/check/<id>.c` exists for views that are remembered with their text, so not for what
   is only kept for a refused save. It can only be written; reading it gives nothing.
 - Closing it runs the check. That succeeds also when the save would be refused, since that is
@@ -116,11 +124,16 @@ that it doesn't see a save half done.
 that a check doesn't print the current view when the text is stale, as a save does: `ccoup query`
 gives it.
 
+`tools/ccoup.kak` changes too: its `BufWritePost` hook matches `query/(\w+=\w+/)*(\w+/[^/]+|src)\.c`,
+which `query/check/<id>.c` fits, so a check written from Kakoune would show the reason of an
+earlier refused save. The hook leaves out `query/check/`.
+
 ## Acceptance criteria
 
 1. For each kind of save (a changed body, a new declaration, a rename, a move to another
-   module, a removed target, unmanaged code): `--check` prints the same `changed`, `new`,
-   `deleted` and `error <marker>` lines as the `ccoup save` that follows, and exits with 0.
+   module, a removed target, unmanaged code, unmanaged code with a name that nothing declares,
+   a rename of a managed header that unmanaged code includes by hand): `--check` prints the same
+   `changed`, `new`, `deleted` and `error` lines as the `ccoup save` that follows, and exits with 0.
 2. A check leaves every file of the project as it was, with the same times, and no other
    files next to them. The cache is not counted.
 3. The same text can be checked twice with the same result, and then saved.
@@ -129,22 +142,29 @@ gives it.
    one that is not in the view. An error that a caller had before is not reported.
 5. Code with an error gives an `error <marker>` line and status 0.
 6. A save that would be refused gives only `refused` lines with the reasons that `ccoup save`
-   gives, and status 1. This includes a stale view, and an id that is not known.
+   gives, and status 1. This includes a stale view, an id that is not known, a syntax error in
+   unmanaged code, a changed block that is not full, and a setting that doesn't exist.
 7. In a mount: remove a target by saving its `depends_on` view, then check the old text of the
    view. The report has the files as `new`, and they are not there after the check.
    Saving it then brings them back. The same when the text also changes or renames the
    declaration that is brought back (renamed in the code, with the marker as it was), when an enum
    is brought back and a user of its constants changes, and when the same save renames something
    that it uses.
-8. 1 to 6 hold with and without a mount.
+8. 1 to 6 hold with and without a mount, and for views with `users=signature`.
 9. Writing a view to `/query/check/<id>.c` gives the report in `/query/checked/<id>/report`.
    It adds nothing to `/query/failed`, also for a stale view of more than 4096 bytes, and
    closing succeeds then. A first line with another id makes closing fail.
-10. `ls /query` has `check` and `checked`; the tests that check that list change with this.
+10. `ls /query` has `check` and `checked`, and a settings directory has neither; the tests that
+    check those lists change with this.
 11. `--check` can be anywhere after `save`. Other commands refuse it with status 2.
 12. A real save that would bring back a removed declaration, but is refused for another
     reason, changes no file. Now it does.
 13. `ccoup promote` doesn't list a file that stays the same.
+14. The hook in `tools/ccoup.kak` doesn't match `query/check/<id>.c`, and still matches the
+    paths of views with none, one and two settings.
+15. The check of unmanaged code sees what a restore in the same save brings back: a view that
+    brings back a removed managed typedef and changes unmanaged code that uses it gives no
+    `error` line for it, checked and saved.
 
 ## Not included
 

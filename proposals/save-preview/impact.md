@@ -1,19 +1,16 @@
-Verdict: go
+Verdict: change
+Summary: The problem is real, and the plan fits the code. Planning without writing, with restored files kept in a "base" change list, also fixes a real fault: today `ccoup_restore_removed` writes files before the rest of the save is planned (`src/ccoup/function_ccoup_restore_removed.h:61-62`, called at `src/ccoup/function_ccoup_save_edits.h:51`). One thing is left open, though: the proposal never says whether the new `error <path>: <message>` lines also appear in a real save's output.
 
-Summary: The problem is real, and planning without writing is a fitting solution that needs no temporary copy of the project. It also fixes an existing fault, where a refused save can leave restored files behind. I checked the claims against the code by reading it (nothing was run) and found nothing that would make the result wrong or a criterion undecidable.
+Must fix:
+- Say whether `ccoup save`, and `/query/saved/<id>/report`, also print the `error <path>: <message>` lines for managed files whose `#include` lines a save changes without editing the files itself. Today the errors for those files are worked out and then thrown away (`src/ccoup/function_ccoup_refresh_includes.h:42,52`), and a save reports errors only for the declarations it edits (`src/ccoup/function_ccoup_save_edits.h:134-140`). The proposal is unclear on this in two places:
+  - "The report" introduces these lines as an addition to "the same lines as that of a save".
+  - "Real saves do the same, so a check can't differ from them" and criterion 1 ("the same ... `error` lines as the `ccoup save` that follows") only hold if saves print them too.
 
-What is affected:
-- Interfaces: a new `--check` option, and new `/query/check` and `/query/checked` entries. The three tests that check the list of `/query` (`tests/query.sh`, `tests/cache.sh`, `tests/paths.sh`) have to change, as criterion 10 says.
-- `promote` no longer lists files that stay the same. The proposal says so, and no line in `tests/promote.sh` that I found depends on the old output.
-- Real saves go through the same changed planning, so this is the riskiest part. The rule that everything is read through the base is right, and criteria 7 and 12 test it. `tests/remove.sh` already covers the present behaviour of restoring.
-- No saved data or project file format changes.
-- It depends on `command-save` being merged first, and the two proposals agree on ids, reports and views printed without a mount.
-
-Code paths below are in /home/unicat/ccoup/.claude/worktrees/save-preview/src/ccoup/.
-
-Must fix: none
+  If saves get them, that changes documented output. `DETAILS.md:370` says "Those are errors in the declarations that the save changed", and that sentence and the README line about what `save` prints need updating. Criterion 4 should then also require the lines from the real save. If saves don't get them, criterion 1 has to exclude them, and the sentence about checks and saves not differing has to be weakened.
 
 Consider:
-- Say that a "remembered" view means one that has its text. After a refused save with an unknown id, `ccoup_refuse_save` keeps an entry without text under that id (function_ccoup_refuse_save.h:14-31), and `ccoup_find_view` finds it. `/query/check/<id>.c` should not exist for such an entry, or the check should give the same "read too long ago, or before mounting" reason, as function_ccoup_save_view.h:35 does.
-- A real save that is refused as stale also prints the current view. Say in `DETAILS.md` that `--check` does not, since its report is only the `refused` lines, and that `ccoup query` gives the current view.
-- `command-save` says that nothing from the text becomes part of a path in the mount. Here the id does. That is safe, because `ccoup_read_view_id` accepts only hexadecimal digits (function_ccoup_read_view_id.h:13), but the command should build the path only from the id read that way.
+- The phrase "if a file is looked at for both, the last result counts" is vague. A file can be compared both by the restore step and by the main planning step, because `ccoup_refresh_includes` is called from both (`src/ccoup/function_ccoup_restore_removed.h:55`, `src/ccoup/function_ccoup_plan_managed.h:119`). Say plainly that each `changed`, `new` or `deleted` line compares what is on disk with the final text, once per path. Also say that an `error <path>` line comes only from the last planning of that file, so a caller fixed by a restore in the same save is not reported.
+- The lock only makes checks run by the command wait for each other. Today `ccoup_save_mounted` takes no `flock` (`src/ccoup/function_ccoup_save_mounted.h:15-48`), and a direct write to `/query/check/<id>.c` takes none either. So two Kakoune writes, or a command check and an editor check of the same id, can still read each other's report. A sentence in `DETAILS.md` would cover this.
+- The hook pattern quoted for `tools/ccoup.kak` is only part of the real one, `.*/(query/(\w+=\w+/)*(\w+/[^/]+|src)|src/[^/]+|src)\.c` (`tools/ccoup.kak:43`). `tests/kak.sh:6-7` takes the pattern from that line, so whatever excludes `query/check/` must stay on one `hook ... BufWritePost` line, or that test has to change.
+
+I read the code and docs only; nothing was run. Files I checked are in `/home/unicat/ccoup/.claude/worktrees/save-preview/`: `README.md`, `DETAILS.md`, `tools/ccoup.kak`, and in `src/ccoup/` the files for `save_edits`, `restore_removed`, `refresh_includes`, `append_report`, `promote`, `save_view`, `save_mounted`, `save_unmounted` and `fuse_write`.
