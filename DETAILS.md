@@ -17,6 +17,7 @@ The long version of [README.md](README.md).
     ./ccoup save --check <project-dir> [<file>] [-D...]  # find out what that would do
 
     ./ccoup promote <project-dir> [-D...]                # list what could be managed
+    ./ccoup promote <project-dir> --all [<module>] [-D...]           # make all of that managed
     ./ccoup promote <project-dir> <type> <name> [<module>] [-D...]  # make it managed
 
 `new` makes a project with a `main` that does nothing, a `Makefile` and the
@@ -239,7 +240,29 @@ given after that. The module can be left out if there is only one.
 The output has the files that are different afterwards. `include/demo/function_say_hello.h`
 was written by hand already, and stays as it is.
 
-Some things cannot be moved, or not yet. Asking for one by name tells why:
+With `--all`, everything that can be moved is, one after another, since each can make others
+possible. The module can be left out here, too, if there is only one. The output has each file
+once, compared with how it was before. If a file cannot be written, it stops there with status 1;
+what was moved until then stays, and is in the output.
+
+Both `--all` and the list then tell what blocks the rest, on standard error. This is from
+[kilo](https://github.com/antirez/kilo), an editor in one file:
+
+    $ ./ccoup promote kilo --all
+    ...
+    promoted 11 of 49 unmanaged declarations
+    typedef erow src/unmanaged/kilo.c:83: it shares lines with struct erow (blocks 31)
+    global E src/unmanaged/kilo.c:114: a managed global cannot be static (blocks 27)
+    ...
+
+There is a line for each cause, those that block most first. `blocks` counts what waits for it,
+directly or through others, so one declaration can count for several causes. What only waits for
+others has no line of its own, except when declarations wait for each other in a circle: these are
+told together, as `they need each other`. What is wrong with a whole file, like a syntax error, is
+told once for the file. What only waits for something that can be moved is not mentioned. Large
+projects can have many lines, so `2>&1 >/dev/null | head` is useful there.
+
+Some things cannot be moved, or not yet. Asking for one by name tells why, too:
 
 - unions, static globals, and what shares its lines with something else, like
   `int a, b;` or `typedef struct foo { ... } foo;`
@@ -249,7 +272,7 @@ Some things cannot be moved, or not yet. Asking for one by name tells why:
 
 A promotion is first tried in a temporary copy. If any code would have new errors, or
 use something that is no longer declared, nothing is changed. The list is made without
-trying, so now and then something on it is refused.
+trying, so now and then something on it is refused. `--all` leaves that out, and tells why.
 
 ## Queries without opening a file
 

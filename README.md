@@ -88,7 +88,9 @@ Editors have to write to the file itself, as Vim and nano do. For Kakoune, sourc
     ./ccoup query <project> src --targets=signature     # with settings
     ./ccoup save <project> [<file>]                     # save one, or from standard input
     ./ccoup save --check <project> [<file>]             # only print what that would do
-    ./ccoup promote <project>                           # unmanaged code that can be managed
+    ./ccoup promote <project>                           # unmanaged code that can be managed,
+                                                        # and what blocks the rest
+    ./ccoup promote <project> --all [<module>]          # move all of it
     ./ccoup promote <project> <type> <name> [<module>]  # move it to a module
     ./ccoup decls <project> <file>                      # what a file declares
     ./ccoup deps <project> <file>                       # what it uses
