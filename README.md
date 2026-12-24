@@ -10,7 +10,8 @@ keeps the files, headers and `#include` lines in order.
     fusermount3 -u <mountpoint>
     make test
 
-There is a small project in `example/demo`, and Ccoup is one itself:
+There is a small project in `example/demo`, a text editor in `example/kilo`, and Ccoup is one
+itself:
 
     mkdir -p /tmp/soup && ./ccoup . /tmp/soup
     cat /tmp/soup/query/depends_on/ccoup_buf_add.c
