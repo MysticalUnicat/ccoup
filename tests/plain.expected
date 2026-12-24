@@ -1532,6 +1532,8 @@ void vec_push(struct vec *v, int x)
 // ccoup lib_1 function one
 int one(void) { return 1; }
 === ls /query
+check
+checked
 depends_on
 failed
 module

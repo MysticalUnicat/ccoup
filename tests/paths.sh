@@ -43,7 +43,7 @@ grep -q 'lib_1' "$m/query/module/demo.c" && fail "another module in demo"
 grep -q '^// ccoup lib_1 function one$' "$m/query/src.c" || fail "one is missing"
 
 # They are listed, as there are only so many.
-[ "$(ls -A "$m/query" | tr '\n' ' ')" = 'depends_on failed module prefix related_to saved src.c with_dep ' ] ||
+[ "$(ls -A "$m/query" | tr '\n' ' ')" = 'check checked depends_on failed module prefix related_to saved src.c with_dep ' ] ||
     fail "ls query: $(ls -A "$m/query")"
 [ "$(ls -A "$m/query/module" | tr '\n' ' ')" = 'demo.c lib_1.c ' ] || fail "ls module: $(ls -A "$m/query/module")"
 [ -d "$m/query/module" ] && [ -f "$m/query/module/demo.c" ] && [ -f "$m/query/src.c" ] || fail "kinds of file"

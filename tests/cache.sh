@@ -84,7 +84,7 @@ grep -q 'void extra' "$work/out" || fail "options of the mount"
 head -n 1 "$work/out" | grep -q 'not mounted' && fail "mount not found"
 ls -A "$m" | grep -q ccoup-cache && fail "cache is listed"
 [ -e "$m/.ccoup-cache.db" ] && fail "cache can be seen"
-[ "$(ls -A "$m/query" | tr '\n' ' ')" = 'depends_on failed module prefix related_to saved src.c with_dep ' ] || fail "ls query"
+[ "$(ls -A "$m/query" | tr '\n' ' ')" = 'check checked depends_on failed module prefix related_to saved src.c with_dep ' ] || fail "ls query"
 
 # What it printed can be saved, and it finds the mount from any path.
 sed 's/vec_pushes++/vec_pushes += 1/' "$work/out" > "$m/query/depends_on/vec_push.c" || fail "save"

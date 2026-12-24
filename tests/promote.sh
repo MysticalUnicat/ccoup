@@ -14,9 +14,25 @@ p=$work/demo
 u=$p/src/unmanaged
 list() { "$here/ccoup" promote "$p" -DLEVEL=3 2>"$work/err" | cut -d' ' -f1,2 > "$work/got"; }
 sum() { (cd "$p" && find src include -type f -exec cksum {} + | sort); }
+keep() { rm -rf "$work/before"; mkdir "$work/before"; cp -r "$p/src" "$p/include" "$work/before"; }
+changes() { # what is different since keep(), as the output has it
+    { (cd "$work/before" && find src include -type f); (cd "$p" && find src include -type f); } | sort -u |
+        while read -r f; do
+            if [ ! -e "$work/before/$f" ]; then echo "new $f"
+            elif [ ! -e "$p/$f" ]; then echo "deleted $f"
+            elif ! cmp -s "$work/before/$f" "$p/$f"; then echo "changed $f"
+            fi
+        done
+}
+listed() { # listed <what>: the output has the files that changed, and only those
+    changes | sort > "$work/want"
+    sort "$work/out" | diff -u "$work/want" - || fail "$1: the output is not what changed"
+}
 promote() {
+    keep
     "$here/ccoup" promote "$p" "$1" "$2" -DLEVEL=3 > "$work/out" 2> "$work/err" ||
         fail "promote $1 $2: $(cat "$work/err")"
+    listed "promote $1 $2"
     make -s -C "$p" CFLAGS='-w -DLEVEL=3 -Werror=implicit-function-declaration' 2> "$work/cc" >&2 ||
         fail "build after $1 $2: $(cat "$work/cc")"
 }
@@ -197,9 +213,10 @@ for name in bad_before bad_after; do
     echo "cannot promote global $name: src/unmanaged/bad.c cannot be parsed by itself" | diff - "$work/err" ||
         fail "reason for $name"
 done
+keep
 "$here/ccoup" promote "$p" function say_hello > "$work/out" 2> "$work/err" || fail "say_hello next to a broken file"
-echo 'changed include/demo/function_say_hello.h
-new src/demo/function_say_hello.c
+listed "say_hello next to a broken file" # the header stays as it is
+echo 'new src/demo/function_say_hello.c
 changed src/demo/function_main.c
 changed src/unmanaged/hello.c' | diff - "$work/out" || fail "output next to a broken file"
 [ ! -s "$work/err" ] || fail "message next to a broken file"
