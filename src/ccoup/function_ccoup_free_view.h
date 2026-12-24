@@ -15,5 +15,6 @@ static void ccoup_free_view(struct ccoup_view *v) {
   free(v->failed);
   free(v->reason);
   free(v->report);
+  free(v->checked);
   free(v);
 }

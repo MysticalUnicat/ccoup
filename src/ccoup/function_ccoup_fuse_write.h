@@ -29,8 +29,9 @@ static int ccoup_fuse_write(const char *path, const char *in, size_t size, off_t
   h->is_dirty = 1;
   /* Files are saved when closed, but not every editor looks at errors from
    * that (Kakoune does not). So tell about conflicts while writing: after a
-   * part of a block that follows whole ones, which is most likely the last. */
-  if (off % 4096 == 0 && size % 4096 != 0 && (rc = ccoup_save_view(&h->b, 1))) {
+   * part of a block that follows whole ones, which is most likely the last. A check
+   * tells them in its report. */
+  if (!h->check[0] && off % 4096 == 0 && size % 4096 != 0 && (rc = ccoup_save_view(&h->b, 1))) {
     h->is_dirty = 0; /* the text is already in /query/failed */
     h->rc = rc;
     return rc;

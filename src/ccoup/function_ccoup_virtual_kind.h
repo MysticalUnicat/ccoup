@@ -11,8 +11,8 @@
 #include "function_ccoup_read_setting.h"
 #include "function_ccoup_skip_dir.h"
 /* For CCOUP_V_VIEW, copies the query into rest, as in struct ccoup_view; for the ones
- * under /query/failed and /query/saved, what follows that. settings, if not NULL, gets
- * those of the directories in /query that the path is in. */
+ * under /query/failed, /query/saved, /query/check and /query/checked, what follows that.
+ * settings, if not NULL, gets those of the directories in /query that the path is in. */
 static enum ccoup_vkind ccoup_virtual_kind(const char *path, char *rest, size_t size, struct ccoup_settings *settings) {
   const char *s;
   struct ccoup_settings got = {0};
@@ -51,16 +51,30 @@ static enum ccoup_vkind ccoup_virtual_kind(const char *path, char *rest, size_t 
   if (strcmp(path, "/query/saved") == 0) {
     return CCOUP_V_SAVED;
   }
+  if (strcmp(path, "/query/check") == 0) {
+    return CCOUP_V_CHECK;
+  }
+  if (strcmp(path, "/query/checked") == 0) {
+    return CCOUP_V_CHECKED;
+  }
   int is_failed = (s = ccoup_skip_dir(path, "/query/failed")) != NULL;
-  if (is_failed || (s = ccoup_skip_dir(path, "/query/saved"))) {
+  int is_checked = !is_failed && (s = ccoup_skip_dir(path, "/query/checked")) != NULL;
+  if (is_failed || is_checked || (s = ccoup_skip_dir(path, "/query/saved"))) {
     if (strlen(s) >= size) {
       return CCOUP_V_NONE;
     }
     snprintf(rest, size, "%s", s);
     if (strchr(s, '/')) {
-      return is_failed ? CCOUP_V_FAILED_FILE : CCOUP_V_SAVED_FILE;
+      return is_failed ? CCOUP_V_FAILED_FILE : is_checked ? CCOUP_V_CHECKED_FILE : CCOUP_V_SAVED_FILE;
     }
-    return is_failed ? CCOUP_V_FAILED_VIEW : CCOUP_V_SAVED_VIEW;
+    return is_failed ? CCOUP_V_FAILED_VIEW : is_checked ? CCOUP_V_CHECKED_VIEW : CCOUP_V_SAVED_VIEW;
+  }
+  if ((s = ccoup_skip_dir(path, "/query/check"))) {
+    if (strlen(s) >= size || strchr(s, '/')) {
+      return CCOUP_V_NONE;
+    }
+    snprintf(rest, size, "%s", s);
+    return CCOUP_V_CHECK_FILE;
   }
   if (!(s = ccoup_skip_dir(path, "/query"))) {
     return CCOUP_V_NONE;

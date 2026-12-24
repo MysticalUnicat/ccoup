@@ -5,6 +5,7 @@
 #include <limits.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/file.h>
 #include "ccoup/enum_ccoup_db_mode.h"
@@ -12,6 +13,8 @@
 #include "ccoup/struct_ccoup_buf.h"
 #include "ccoup/struct_ccoup_settings.h"
 #include "ccoup/struct_ccoup_view.h"
+#include "function_ccoup_buf_printf.h"
+#include "function_ccoup_check_view.h"
 #include "function_ccoup_close_db.h"
 #include "function_ccoup_find_query.h"
 #include "function_ccoup_free_view.h"
@@ -19,55 +22,67 @@
 #include "function_ccoup_new_content_view.h"
 #include "function_ccoup_open_db.h"
 #include "function_ccoup_print_current.h"
+#include "function_ccoup_print_refused.h"
 #include "function_ccoup_save_view.h"
 #include "function_ccoup_view_path.h"
-/* Save a view without a mount, and print what that did. Nothing remembers the view, so it
- * is made again: if that gives the same id, nothing has changed. hash is empty if the view
- * is from a mount. */
+/* Save a view without a mount, and print what that did; or with is_check, what it would do.
+ * Nothing remembers the view, so it is made again: if that gives the same id, nothing has
+ * changed. hash is empty if the view is from a mount. Returns the exit status: for a save 1
+ * if it was not saved, for a check 1 if it would be refused, and 2 if it cannot be checked. */
 static int ccoup_save_unmounted(const struct ccoup_buf *text, const char *id, char query[NAME_MAX + 1],
-                                const struct ccoup_settings *settings, const char *hash) {
+                                const struct ccoup_settings *settings, const char *hash, int is_check) {
   char path[PATH_MAX];
-  /* Others that save wait here until this process ends. */
+  struct ccoup_buf reason = {0};
+  /* Others that save or check wait here until this process ends. */
   if (flock(ccoup_root_fd, LOCK_EX) != 0) {
     perror("cannot lock the project");
-    return 1;
+    return is_check ? 2 : 1;
   }
   ccoup_open_db(CCOUP_DB_QUERY);
-  if (*hash && !ccoup_find_query(query, hash)) {
-    ccoup_close_db();
-    return 1;
+  int found = *hash ? ccoup_find_query(query, hash, &reason) : 1, rc = found < 0 ? found : 0, is_refused = 0;
+  if (found > 0 && !ccoup_view_path(path, query, settings)) {
+    ccoup_buf_printf(&reason, "there is no query \"%s\"\n", query);
+    found = 0;
   }
-  if (!ccoup_view_path(path, query, settings)) {
-    fprintf(stderr, "there is no query \"%s\"\n", query);
-    ccoup_close_db();
-    return 1;
-  }
-  int rc;
-  struct ccoup_view *v = ccoup_new_content_view(query, settings, &rc);
+  struct ccoup_view *v = found > 0 ? ccoup_new_content_view(query, settings, &rc) : NULL;
   if (v && strcmp(v->id, id) != 0) {
-    fprintf(stderr, "the files, the declarations in the view or the -D options have changed since it was read%s\n",
-            *hash ? "" : ", or it is from a mount that is gone");
+    ccoup_buf_printf(&reason,
+                     "the files, the declarations in the view or the -D options have changed since it was read%s\n",
+                     *hash ? "" : ", or it is from a mount that is gone");
     rc = -ESTALE;
   } else if (v) {
     ccoup_keep_view(v);
-    rc = ccoup_save_view(text, 0);
+    rc = is_check ? ccoup_check_view(text, id) : ccoup_save_view(text, 0);
     if (!rc) {
-      fputs(v->report, stdout);
+      fputs(is_check ? v->checked : v->report, stdout);
+      is_refused = is_check && strncmp(v->checked, "refused ", 8) == 0;
+    } else if (!is_check) {
+      ccoup_buf_printf(&reason, "%s%s", v->reason ? v->reason : strerror(-rc), v->reason ? "" : "\n");
     } else {
-      fprintf(stderr, "%s%s", v->reason ? v->reason : strerror(-rc), v->reason ? "" : "\n");
+      fprintf(stderr, "%s\n", strerror(-rc));
     }
     v = NULL;
-    if (rc == -ESTALE) { /* someone else changed a file just now */
+    if (rc == -ESTALE && !is_check) { /* someone else changed a file just now */
       int new_rc;
       v = ccoup_new_content_view(query, settings, &new_rc);
     }
-  } else {
+  } else if (found) {
     fprintf(stderr, "%s\n", strerror(-rc));
+  } else {
+    rc = -EINVAL;
   }
-  if (v) {
+  if (reason.len && is_check) {
+    ccoup_print_refused(reason.data);
+  } else if (reason.len) {
+    fputs(reason.data, stderr);
+  }
+  /* A check does not print the view as it is now; ccoup query does. */
+  if (v && !is_check) {
     ccoup_print_current(&v->text);
   }
   ccoup_free_view(v);
   ccoup_close_db();
-  return rc != 0;
+  is_refused |= reason.len > 0;
+  free(reason.data);
+  return !is_check ? rc != 0 : is_refused ? 1 : rc ? 2 : 0;
 }

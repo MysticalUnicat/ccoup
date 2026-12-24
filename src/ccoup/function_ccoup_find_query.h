@@ -5,8 +5,10 @@
 #include <stdio.h>
 #include <string.h>
 #include "ccoup/global_ccoup_project_path.h"
+#include "ccoup/struct_ccoup_buf.h"
 #include "ccoup/struct_ccoup_graph.h"
 #include "function_ccoup_add_enums.h"
+#include "function_ccoup_buf_printf.h"
 #include "function_ccoup_fit_query.h"
 #include "function_ccoup_free_graph.h"
 #include "function_ccoup_free_strings.h"
@@ -14,8 +16,9 @@
 #include "function_ccoup_load_graph.h"
 #include "function_ccoup_query_hash.h"
 /* Find the query that a view was made from by its hash, as the name in query may have
- * been replaced to rename something. Returns 0 and prints why if there is none. */
-static int ccoup_find_query(char query[NAME_MAX + 1], const char *hash) {
+ * been replaced to rename something. Returns 1 if found, 0 if there is none and reason says
+ * why, or a negative errno. */
+static int ccoup_find_query(char query[NAME_MAX + 1], const char *hash, struct ccoup_buf *reason) {
   char got[9], type[NAME_MAX + 1];
   ccoup_query_hash(got, query);
   if (strcmp(got, hash) == 0) {
@@ -45,11 +48,9 @@ static int ccoup_find_query(char query[NAME_MAX + 1], const char *hash) {
     }
     ccoup_free_graph(&g);
   }
-  if (rc) {
-    fprintf(stderr, "%s\n", strerror(-rc));
-  } else if (!found) {
-    fprintf(stderr, "nothing in the project has a name that fits the end of the first line: "
-                    "that line was changed, or the name is gone\n");
+  if (!rc && !found) {
+    ccoup_buf_printf(reason, "nothing in the project has a name that fits the end of the first line: "
+                             "that line was changed, or the name is gone\n");
   }
-  return found;
+  return rc ? rc : found;
 }

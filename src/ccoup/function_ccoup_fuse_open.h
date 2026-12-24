@@ -6,10 +6,12 @@
 #include <limits.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 #include "ccoup/enum_ccoup_vkind.h"
 #include "ccoup/global_ccoup_root_fd.h"
 #include "ccoup/struct_ccoup_settings.h"
 #include "ccoup/struct_ccoup_view_handle.h"
+#include "function_ccoup_checkable_id.h"
 #include "function_ccoup_is_own_request.h"
 #include "function_ccoup_is_virtual.h"
 #include "function_ccoup_open_real.h"
@@ -28,14 +30,19 @@ static int ccoup_fuse_open(const char *path, struct fuse_file_info *fi) {
   if (kind == CCOUP_V_PROJECT) {
     return -ELOOP;
   }
-  if (kind != CCOUP_V_VIEW && kind != CCOUP_V_FAILED_FILE && kind != CCOUP_V_SAVED_FILE) {
+  if (kind != CCOUP_V_VIEW && kind != CCOUP_V_FAILED_FILE && kind != CCOUP_V_SAVED_FILE && kind != CCOUP_V_CHECK_FILE &&
+      kind != CCOUP_V_CHECKED_FILE) {
     return kind == CCOUP_V_NONE ? -ENOENT : -EISDIR;
   }
   if (ccoup_is_own_request()) {
     return -EDEADLK;
   }
+  char check[9] = "";
+  if (kind == CCOUP_V_CHECK_FILE && !ccoup_checkable_id(check, name)) {
+    return -ENOENT;
+  }
   int is_writable = (fi->flags & O_ACCMODE) != O_RDONLY;
-  if (is_writable && kind != CCOUP_V_VIEW) {
+  if (is_writable && kind != CCOUP_V_VIEW && kind != CCOUP_V_CHECK_FILE) {
     return -EROFS;
   }
   struct ccoup_view_handle *h = calloc(1, sizeof *h);
@@ -44,8 +51,12 @@ static int ccoup_fuse_open(const char *path, struct fuse_file_info *fi) {
   }
   h->fd = -1;
   h->is_writable = is_writable;
+  memcpy(h->check, check, sizeof check);
+  /* What is written to check a view starts empty, and reading it gives nothing. */
   int rc = kind == CCOUP_V_FAILED_FILE            ? ccoup_read_failed(name, &h->b, 1)
-           : kind == CCOUP_V_SAVED_FILE           ? ccoup_read_saved(name, &h->b)
+           : kind == CCOUP_V_SAVED_FILE           ? ccoup_read_saved(name, &h->b, 0)
+           : kind == CCOUP_V_CHECKED_FILE         ? ccoup_read_saved(name, &h->b, 1)
+           : kind == CCOUP_V_CHECK_FILE           ? 0
            : is_writable && (fi->flags & O_TRUNC) ? 0
                                                   : ccoup_open_view(name, &settings, &h->b);
   if (rc) {

@@ -4,9 +4,7 @@
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
-#include "ccoup/global_ccoup_root_fd.h"
 #include "ccoup/struct_ccoup_buf.h"
-#include "ccoup/struct_ccoup_change.h"
 #include "ccoup/struct_ccoup_change_list.h"
 #include "ccoup/struct_ccoup_edit.h"
 #include "ccoup/struct_ccoup_view.h"
@@ -15,10 +13,9 @@
 #include "function_ccoup_buf_add.h"
 #include "function_ccoup_buf_printf.h"
 #include "function_ccoup_buf_str.h"
-#include "function_ccoup_change_find.h"
 #include "function_ccoup_change_set.h"
 #include "function_ccoup_edit_cmp.h"
-#include "function_ccoup_read_file.h"
+#include "function_ccoup_read_planned.h"
 /* Plan the files for the edits of unmanaged code, which replace lines. Sorts
  * the edits. */
 static int ccoup_plan_unmanaged(const struct ccoup_view *v, struct ccoup_edit *edits, size_t n,
@@ -36,9 +33,8 @@ static int ccoup_plan_unmanaged(const struct ccoup_view *v, struct ccoup_edit *e
         return -EINVAL;
       }
     }
-    const struct ccoup_change *c = ccoup_change_find(plan, b->path);
     struct ccoup_buf file = {0}, out = {0};
-    rc = c ? ccoup_buf_str(&file, c->text) : ccoup_read_file(&file, ccoup_root_fd, b->path);
+    rc = ccoup_read_planned(&file, plan, b->path);
     if (!rc && b->first > 1) {
       rc = ccoup_append_lines(&out, &file, 1, b->first - 1);
     }

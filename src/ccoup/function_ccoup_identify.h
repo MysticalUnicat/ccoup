@@ -8,7 +8,6 @@
 #include "ccoup/global_ccoup_n_project_defines.h"
 #include "ccoup/global_ccoup_project_defines.h"
 #include "ccoup/global_ccoup_project_path.h"
-#include "ccoup/global_ccoup_root_fd.h"
 #include "ccoup/struct_ccoup_buf.h"
 #include "ccoup/struct_ccoup_change_list.h"
 #include "ccoup/struct_ccoup_edit.h"
@@ -18,10 +17,10 @@
 #include "function_ccoup_find_includes.h"
 #include "function_ccoup_free_include_list.h"
 #include "function_ccoup_is_managed_type.h"
-#include "function_ccoup_read_file.h"
+#include "function_ccoup_read_planned.h"
 #include "function_ccoup_with_old_includes.h"
 /* Find out what the code of an edit declares. If it cannot be parsed, the edit
- * stays what it was. */
+ * stays what it was. Its old file is as it is in plan->base. */
 static int ccoup_identify(struct ccoup_edit *e, const struct ccoup_change_list *plan, struct ccoup_buf *reason) {
   struct ccoup_buf text = {0}, old = {0}, messages = {0};
   struct ccoup_include_list l = {
@@ -29,7 +28,7 @@ static int ccoup_identify(struct ccoup_edit *e, const struct ccoup_change_list *
     .plan = plan,
     .errors = &messages,
   };
-  int rc = e->old ? ccoup_read_file(&old, ccoup_root_fd, e->old->path) : 0;
+  int rc = e->old ? ccoup_read_planned(&old, plan->base, e->old->path) : 0;
   if (!rc) {
     rc = ccoup_with_old_includes(&text, &old, e->text);
   }

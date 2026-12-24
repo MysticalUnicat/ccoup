@@ -40,7 +40,7 @@ static int ccoup_save_view(const struct ccoup_buf *text, int only_check) {
   } else if (only_check) {
     rc = ccoup_check_files(v, &reason);
   } else {
-    rc = ccoup_save_edits(v, text->data, text->len, &reason);
+    rc = ccoup_save_edits(v, text->data, text->len, 0, &reason);
   }
   if (rc) {
     if (!reason.len) {

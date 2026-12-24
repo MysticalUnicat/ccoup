@@ -18,6 +18,7 @@
 #include "ccoup/struct_ccoup_settings.h"
 #include "ccoup/struct_ccoup_view.h"
 #include "ccoup/struct_ccoup_view_handle.h"
+#include "function_ccoup_checkable_id.h"
 #include "function_ccoup_find_view.h"
 #include "function_ccoup_free_view.h"
 #include "function_ccoup_handle_of.h"
@@ -45,7 +46,21 @@ static int ccoup_fuse_getattr(const char *path, struct stat *st, struct fuse_fil
   memset(st, 0, sizeof *st);
   st->st_uid = getuid();
   st->st_gid = getgid();
-  if (kind == CCOUP_V_VIEW || kind == CCOUP_V_FAILED_FILE || kind == CCOUP_V_SAVED_FILE) {
+  if (kind == CCOUP_V_CHECK_FILE) { /* can only be written */
+    char id[9];
+    if (ccoup_is_own_request()) {
+      return -EDEADLK;
+    }
+    if (!ccoup_checkable_id(id, name)) {
+      return -ENOENT;
+    }
+    st->st_nlink = 1;
+    st->st_mode = S_IFREG | 0200;
+    st->st_size = h && h->is_dirty ? (off_t)h->b.len : 0;
+    return 0;
+  }
+  if (kind == CCOUP_V_VIEW || kind == CCOUP_V_FAILED_FILE || kind == CCOUP_V_SAVED_FILE ||
+      kind == CCOUP_V_CHECKED_FILE) {
     if (ccoup_is_own_request()) {
       return -EDEADLK;
     }
@@ -54,7 +69,8 @@ static int ccoup_fuse_getattr(const char *path, struct stat *st, struct fuse_fil
     st->st_nlink = 1;
     st->st_mode = S_IFREG | (kind == CCOUP_V_VIEW ? 0644 : 0444);
     if (kind != CCOUP_V_VIEW) {
-      rc = kind == CCOUP_V_FAILED_FILE ? ccoup_read_failed(name, &b, 0) : ccoup_read_saved(name, &b);
+      rc = kind == CCOUP_V_FAILED_FILE ? ccoup_read_failed(name, &b, 0)
+                                       : ccoup_read_saved(name, &b, kind == CCOUP_V_CHECKED_FILE);
       st->st_size = (off_t)b.len;
       free(b.data);
     } else {
@@ -79,13 +95,15 @@ static int ccoup_fuse_getattr(const char *path, struct stat *st, struct fuse_fil
   }
   st->st_mode = S_IFDIR | 0555;
   st->st_nlink = 2;
-  if (kind == CCOUP_V_FAILED_VIEW || kind == CCOUP_V_SAVED_VIEW) {
+  if (kind == CCOUP_V_FAILED_VIEW || kind == CCOUP_V_SAVED_VIEW || kind == CCOUP_V_CHECKED_VIEW) {
     if (ccoup_is_own_request()) {
       return -EDEADLK;
     }
     pthread_mutex_lock(&ccoup_query_lock);
     struct ccoup_view *v = ccoup_find_view(name);
-    int found = v && (kind == CCOUP_V_FAILED_VIEW ? v->failed : v->report);
+    int found = v && (kind == CCOUP_V_FAILED_VIEW  ? v->failed != NULL
+                      : kind == CCOUP_V_SAVED_VIEW ? v->report != NULL
+                                                   : v->checked != NULL);
     pthread_mutex_unlock(&ccoup_query_lock);
     return found ? 0 : -ENOENT;
   }

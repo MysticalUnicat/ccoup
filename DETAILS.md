@@ -14,6 +14,7 @@ The long version of [README.md](README.md).
 
     ./ccoup query <project-dir> <query> [<name>] [-D...]  # print a view
     ./ccoup save <project-dir> [<file>] [-D...]          # save one
+    ./ccoup save --check <project-dir> [<file>] [-D...]  # find out what that would do
 
     ./ccoup promote <project-dir> [-D...]                # list what could be managed
     ./ccoup promote <project-dir> <type> <name> [<module>] [-D...]  # make it managed
@@ -107,6 +108,8 @@ Everything in the project is passed through read/write. Added on top:
     /src.c                       the same as /query/src.c
     /query/failed/<id>/          what could not be saved, and why
     /query/saved/<id>/report     what the last save of a view changed, and errors
+    /query/check/<id>.c          write a view here to find out what saving it would do,
+    /query/checked/<id>/report   which is then here (see "Finding out what a save would do")
 
 These are views: declarations from many files, each preceded by
 `// ccoup <module> <type> <name>`, for example `// ccoup demo function vec_push`.
@@ -208,7 +211,7 @@ A declaration that is not shown in full has its level after its marker:
 The first line has the settings that are not the default, as `targets`, `users` and `uses`,
 in that order. A setting for something a query does not have, like `users` for `with_dep`,
 changes nothing else. Settings directories have the query types, `module` and `src.c`, but
-not `failed` and `saved`; they are not listed in `/query`. A setting that does not exist, or
+not `failed`, `saved`, `check` and `checked`; they are not listed in `/query`. A setting that does not exist, or
 one given twice, is no path in the mount, and makes `ccoup query` exit with status 2.
 
 ## Promoting unmanaged code
@@ -221,7 +224,6 @@ given after that. The module can be left out if there is only one.
     function say_hello src/unmanaged/hello.c:3
     1 of 1 unmanaged declarations can be promoted
     $ ./ccoup promote example/demo function say_hello
-    changed include/demo/function_say_hello.h
     new src/demo/function_say_hello.c
     changed src/demo/function_main.c
     changed src/unmanaged/hello.c
@@ -233,6 +235,9 @@ given after that. The module can be left out if there is only one.
 - Unmanaged code that uses it gets an `#include` of the new header, so it has to be
   compiled with `-Iinclude -Isrc`, like managed code.
 - `#include` lines of managed files are worked out again.
+
+The output has the files that are different afterwards. `include/demo/function_say_hello.h`
+was written by hand already, and stays as it is.
 
 Some things cannot be moved, or not yet. Asking for one by name tells why:
 
@@ -378,6 +383,20 @@ declares. In unmanaged code, where a syntax error makes the save refused, they a
 
       error src/unmanaged/user.c: line 2: cannot find demo/function_vec_push.h, so src/unmanaged/user.c was not checked
 
+Last come the errors of other managed files, whose `#include` lines the save changed without
+changing their code, whether they are in the view or not. Only those that such a file did not
+have before are told, like those of a caller after a rename in only the function's own block:
+
+    $ ./ccoup query example/demo depends_on vec_push > view.c
+    $ sed -i 's/^void vec_push(/void vec_add(/' view.c
+    $ ./ccoup save example/demo view.c
+    deleted include/demo/function_vec_push.h
+    deleted src/demo/function_vec_push.c
+    new src/demo/function_vec_add.c
+    new include/demo/function_vec_add.h
+    changed src/demo/function_main.c
+    error src/demo/function_main.c: nothing declares vec_push
+
 The status is 0 if the view was saved, also with errors in the code or if there was nothing
 to change. It is 1 if the save was refused, and 2 if the command was called wrongly or the
 file cannot be read. Why goes to standard error. If the files have changed since the view was
@@ -409,11 +428,59 @@ Ccoup looks for the name that does. It does not find a prefix in other case than
 it matches, nor a name that is gone, as when the same rename is saved twice. While mounted,
 it does not find names in unmanaged code that need the `-D` options of the mount.
 
-Several `ccoup save` at once wait for each other, but nothing keeps out editors, `ccoup
-promote` or a mount that starts meanwhile.
+Several `ccoup save` and `ccoup save --check` at once wait for each other, but nothing keeps
+out editors, `ccoup promote` or a mount that starts meanwhile.
 
 A view that was printed without a mount cannot be saved in a mount, since everyone who
 prints it gets the same id. `ccoup save` prints that of the mount instead.
+
+### Finding out what a save would do
+
+`ccoup save --check` plans the save as `ccoup save` would, prints what it would do, and stops.
+`--check` can be anywhere after `save`; other commands refuse it. For the rename above, before
+it is saved:
+
+    $ ./ccoup save --check example/demo view.c
+    deleted include/demo/function_vec_push.h
+    deleted src/demo/function_vec_push.c
+    new src/demo/function_vec_add.c
+    new include/demo/function_vec_add.h
+    changed src/demo/function_main.c
+    error src/demo/function_main.c: nothing declares vec_push
+
+The lines are those of the save, in the same order. If the save would be refused, there are
+only its reasons, each after `refused `: a view whose files have changed, an id that is not
+known, a block that is not shown in full and was changed, a setting in the first line that does
+not exist, a syntax error that the save would leave in an unmanaged file, or text that is not a
+view. Unlike those of a save, they go to standard output. A check does not print the view as it
+is now when its files have changed; `ccoup query` does.
+
+The status is 0 if the view would be saved, also with errors in the code, 1 if it would be
+refused, and 2 if the command was called wrongly or the check could not be made, as when the
+file cannot be read or the mount is gone.
+
+A check changes no file, nor the view: the same text can be checked again, and then saved. It
+adds nothing to `/query/failed`. Like a save, it makes the view again from its first line
+without a mount, and takes the same lock, so that it does not see a save half done.
+
+In a mount, write the view to `/query/check/<id>.c`, with the id of its first line. Closing the
+file runs the check; the report is then in `/query/checked/<id>/report`, for as long as the
+view is remembered. Closing succeeds also when the save would be refused, and fails with
+"Invalid argument" if the first line has another id. `/query/check/<id>.c` is there for the
+views that the mount remembers with their text, but is not listed, and reading it gives
+nothing. Views with settings are checked there too, by their id. `ccoup save --check` does this
+if the project is mounted. Checks by the command wait for each other until they have read the
+report, but editors that write to `/query/check/<id>.c` do not, so two checks of the same view
+at once can get each other's report.
+
+A report without `error` lines does not mean that nothing breaks. A save does not look for:
+
+- users of a declaration that keeps its name, such as a function with other parameters or a
+  struct without a member
+- names that are declared nowhere, in managed files that include a header Ccoup does not
+  know, such as `<fuse3/fuse.h>`
+- errors in unmanaged files that the save does not change, also when it changes a header they
+  include
 
 ### Editors
 
@@ -423,7 +490,8 @@ files next to a view. Vim and nano work as they are.
 
 For Kakoune, add `source <ccoup>/tools/ccoup.kak` to your `kakrc`. It shows why a save
 was refused, which Kakoune does not always notice by itself, and adds
-`:ccoup-merge` to merge the buffer with the current code.
+`:ccoup-merge` to merge the buffer with the current code. Writing to `/query/check/<id>.c`
+is left alone, as it is not saved.
 
 ## Ccoup is a Ccoup project
 

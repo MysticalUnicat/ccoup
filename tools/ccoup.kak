@@ -40,6 +40,7 @@ the changes in this buffer into the current code. Check the result, then write i
     echo 'ccoup: merged; look for <<<<<<<, then write'
 }
 
-hook -group ccoup global BufWritePost .*/(query/(\w+=\w+/)*(\w+/[^/]+|src)|src/[^/]+|src)\.c %{
+# Not for query/check/<id>.c, which is only checked: an earlier refused save is not about it.
+hook -group ccoup global BufWritePost .*/(query/(?!check/)(\w+=\w+/)*(\w+/[^/]+|src)|src/[^/]+|src)\.c %{
     try %{ ccoup-check } # not a view, if that fails
 }

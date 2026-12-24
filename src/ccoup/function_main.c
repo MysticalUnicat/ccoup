@@ -28,8 +28,9 @@
  *                                      make an empty project and mount it
  *   ccoup query <project-dir> <query> [<name>] [--<setting>=<level>...] [-D...]
  *                                      print a view, see below
- *   ccoup save <project-dir> [<file>] [-D...]
- *                                      save a view from a file or standard input
+ *   ccoup save <project-dir> [<file>] [--check] [-D...]
+ *                                      save a view from a file or standard input; with
+ *                                      --check, only print what that would do
  *   ccoup decls <project-dir> <file> [-D...]   list the declarations in a file
  *   ccoup deps <project-dir> <file> [-D...]    list what a file uses
  *   ccoup includes <project-dir> <file> [-D...]
@@ -52,6 +53,8 @@
  *   /query/src.c                 everything managed, also /src.c
  *   /query/failed/<id>/          what could not be saved, and why
  *   /query/saved/<id>/report     what the last save of a view changed, and errors
+ *   /query/check/<id>.c          write a view here to find out what saving it would do,
+ *   /query/checked/<id>/report   which is then here; nothing is changed
  *
  * Settings say how much of each declaration a view shows. They are directories in /query
  * before the query, in any order, like /query/users=signature/depends_on/<name>.c, and
@@ -67,8 +70,11 @@
  * is shown in full can be changed by a save; the rest can be left out.
  *
  * "ccoup query" prints the same views: "prefix <prefix>", "depends_on <name>" and so
- * on, "module <module>", or "src". "ccoup save" saves them, with or without a mount. What
- * was found in files is cached in .ccoup-cache.db in the project.
+ * on, "module <module>", or "src". "ccoup save" saves them, with or without a mount, and
+ * "ccoup save --check" prints the same lines that a save would, or the reasons why it would
+ * be refused after "refused ", and exits with 0, 1 if it would be refused, or 2 if it cannot
+ * check. Unlike a save, it does not print the view as it is now when the files have changed.
+ * What was found in files is cached in .ccoup-cache.db in the project.
  *
  * A declaration lives in a file named <namespace>_<name>.<ext>, where the
  * namespace is struct, enum, function, global or typedef. Declarations are
@@ -93,6 +99,7 @@ int main(int argc, char *argv[]) {
   int is_save = !is_new && argc > 1 && strcmp(argv[1], "save") == 0;
   int is_mount = !cmd && !is_promote && !is_query && !is_save;
   int n = is_mount ? 3 : 2, bad = argc < n; /* words, from here on without options */
+  int is_check = 0;
   struct ccoup_settings settings = {0};
   struct ccoup_buf setting_error = {0};
   ccoup_project_defines = calloc((size_t)argc + 1, sizeof *ccoup_project_defines);
@@ -102,6 +109,8 @@ int main(int argc, char *argv[]) {
   for (int i = n; i < argc; i++) {
     if (strncmp(argv[i], "-D", 2) == 0 && argv[i][2]) {
       ccoup_project_defines[ccoup_n_project_defines++] = argv[i] + 2;
+    } else if (is_save && strcmp(argv[i], "--check") == 0) {
+      is_check = 1;
     } else if (!is_mount && argv[i][0] == '-') {
       int is_setting =
         is_query && strncmp(argv[i], "--", 2) == 0 && strcspn(argv[i] + 2, "=") > 0 && strchr(argv[i], '=');
@@ -140,11 +149,12 @@ int main(int argc, char *argv[]) {
             "       %s query <project-dir> prefix|with_dep|depends_on|related_to|module <name> "
             "[--<setting>=<level>...] [-D<name>[=<value>]...]\n"
             "       %s query <project-dir> src [--<setting>=<level>...] [-D<name>[=<value>]...]\n"
-            "       %s save <project-dir> [<file>] [-D<name>[=<value>]...]\n"
+            "       %s save <project-dir> [<file>] [--check] [-D<name>[=<value>]...]\n"
             "       %s promote <project-dir> [<type> <name> [<module>]] "
             "[-D<name>[=<value>]...]\n"
             "The options of a command can be anywhere after its name. The settings of query are\n"
-            "targets, users, uses and detail, and their levels full, signature or marker.\n",
+            "targets, users, uses and detail, and their levels full, signature or marker. With\n"
+            "--check, save only prints what it would do.\n",
             argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
     return 2;
   }
@@ -152,7 +162,8 @@ int main(int argc, char *argv[]) {
     return !ccoup_open_project(argv[2]) ? 1 : ccoup_cmd_query(argv[2], argv[3], is_src ? NULL : argv[4], &settings);
   }
   if (is_save) {
-    return !ccoup_open_project(argv[2]) ? 1 : ccoup_cmd_save(argv[2], has_file ? argv[3] : NULL);
+    return !ccoup_open_project(argv[2]) ? (is_check ? 2 : 1)
+                                        : ccoup_cmd_save(argv[2], has_file ? argv[3] : NULL, is_check);
   }
   if (cmd == ccoup_cmd_includes && access(argv[2], F_OK) == 0 && ccoup_open_project(argv[2])) {
     ccoup_open_db(CCOUP_DB_SHARE);

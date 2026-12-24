@@ -31,7 +31,8 @@ static int ccoup_fuse_readdir(const char *path, void *dbuf, fuse_fill_dir_t fill
   (void)flags;
   char name[NAME_MAX + 1];
   enum ccoup_vkind kind = ccoup_virtual_kind(path, name, sizeof name, NULL);
-  if (kind == CCOUP_V_VIEW || kind == CCOUP_V_FAILED_FILE || kind == CCOUP_V_SAVED_FILE || kind == CCOUP_V_PROJECT) {
+  if (kind == CCOUP_V_VIEW || kind == CCOUP_V_FAILED_FILE || kind == CCOUP_V_SAVED_FILE || kind == CCOUP_V_PROJECT ||
+      kind == CCOUP_V_CHECK_FILE || kind == CCOUP_V_CHECKED_FILE) {
     return -ENOTDIR;
   }
   if (kind == CCOUP_V_NONE && ccoup_is_virtual(path)) {
@@ -42,8 +43,13 @@ static int ccoup_fuse_readdir(const char *path, void *dbuf, fuse_fill_dir_t fill
   if (kind != CCOUP_V_NONE) {
     fill(dbuf, ".", NULL, 0, 0);
     fill(dbuf, "..", NULL, 0, 0);
-    /* Any name works in these, so those are not listed; nor are settings. */
+    /* Any name works in these, so those are not listed; nor are settings, nor what is
+     * in /query/check. */
     if (kind == CCOUP_V_QUERY || kind == CCOUP_V_SETTINGS) {
+      if (kind == CCOUP_V_QUERY) {
+        fill(dbuf, "check", NULL, 0, 0);
+        fill(dbuf, "checked", NULL, 0, 0);
+      }
       for (const char *const *t = ccoup_query_types; *t; t++) {
         fill(dbuf, *t, NULL, 0, 0);
       }
@@ -64,13 +70,15 @@ static int ccoup_fuse_readdir(const char *path, void *dbuf, fuse_fill_dir_t fill
       ccoup_free_strings(extra, n);
     }
     pthread_mutex_lock(&ccoup_query_lock);
-    for (struct ccoup_view *v = ccoup_views; (kind == CCOUP_V_FAILED || kind == CCOUP_V_SAVED) && v; v = v->next) {
-      if (kind == CCOUP_V_FAILED ? v->failed : v->report) {
+    int is_list = kind == CCOUP_V_FAILED || kind == CCOUP_V_SAVED || kind == CCOUP_V_CHECKED;
+    for (struct ccoup_view *v = ccoup_views; is_list && v; v = v->next) {
+      if (kind == CCOUP_V_FAILED ? v->failed != NULL : kind == CCOUP_V_SAVED ? v->report != NULL : v->checked != NULL) {
         fill(dbuf, v->id, NULL, 0, 0);
       }
     }
-    struct ccoup_view *v = kind == CCOUP_V_FAILED_VIEW || kind == CCOUP_V_SAVED_VIEW ? ccoup_find_view(name) : NULL;
-    if (kind == CCOUP_V_SAVED_VIEW && v && v->report) {
+    int is_one = kind == CCOUP_V_FAILED_VIEW || kind == CCOUP_V_SAVED_VIEW || kind == CCOUP_V_CHECKED_VIEW;
+    struct ccoup_view *v = is_one ? ccoup_find_view(name) : NULL;
+    if (v && (kind == CCOUP_V_SAVED_VIEW ? v->report != NULL : kind == CCOUP_V_CHECKED_VIEW && v->checked != NULL)) {
       fill(dbuf, "report", NULL, 0, 0);
     }
     for (int i = 0; kind == CCOUP_V_FAILED_VIEW && v && v->failed && ccoup_failed_names[i]; i++) {

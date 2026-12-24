@@ -39,6 +39,8 @@ The mount shows the project itself, plus:
     /query/module/<module>.c     a whole module, also /src/<module>.c
     /query/src.c                 all modules, also /src.c
     /query/saved/<id>/report     what the last save of a view changed, and errors
+    /query/check/<id>.c          write a view here to find out what saving it would do,
+    /query/checked/<id>/report   which is then here
 
 Each declaration follows a line that says what it is:
 
@@ -85,6 +87,7 @@ Editors have to write to the file itself, as Vim and nano do. For Kakoune, sourc
     ./ccoup query <project> src                         # or prefix, with_dep, module …
     ./ccoup query <project> src --targets=signature     # with settings
     ./ccoup save <project> [<file>]                     # save one, or from standard input
+    ./ccoup save --check <project> [<file>]             # only print what that would do
     ./ccoup promote <project>                           # unmanaged code that can be managed
     ./ccoup promote <project> <type> <name> [<module>]  # move it to a module
     ./ccoup decls <project> <file>                      # what a file declares
@@ -96,10 +99,16 @@ Editors have to write to the file itself, as Vim and nano do. For Kakoune, sourc
     ./ccoup query example/demo depends_on vec_push > view.c
     ./ccoup save example/demo view.c
 
-`save` prints the files that changed and the errors in the code, or why it was refused. If
-the files have changed since the view was printed, it prints the view as it is now. Without
-a mount, the view has to be printed again after every save that changes it. One printed
-before mounting cannot be saved in the mount.
+`save` prints the files that changed and the errors in the code, or why it was refused. The
+errors include new ones in other managed files whose `#include` lines it changed, like callers
+of a function that was renamed only in its own block. If the files have changed since the view
+was printed, it prints the view as it is now. Without a mount, the view has to be printed again
+after every save that changes it. One printed before mounting cannot be saved in the mount.
+
+`save --check` changes nothing, and prints the same lines that the save would, or why it would
+be refused, after `refused `. It exits with 0, or 1 if the save would be refused. The view can
+be checked again and then saved. A report without errors does not mean that nothing breaks:
+see [DETAILS.md](DETAILS.md) for what a save does not look at.
 
 Without a mount, they use `.ccoup-cache.db`, where Ccoup keeps what it found in files. That can
 be deleted at any time, and should not be committed.
