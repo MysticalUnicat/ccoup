@@ -132,6 +132,19 @@ typedef lib_count
 END
 sort "$work/want" | diff - "$(sort "$work/got" > "$work/s"; echo "$work/s")" || fail "list of lib"
 
+# What blocks the rest: twice() only waits for half(), which can be promoted.
+diff - "$work/err" <<'END' || fail "what blocks the rest of lib"
+8 of 19 unmanaged declarations can be promoted
+global hidden src/unmanaged/lib.c:6: a managed global cannot be static (blocks 1)
+global pair_a src/unmanaged/lib.c:7: it shares lines with global pair_b
+global pair_b src/unmanaged/lib.c:7: it shares lines with global pair_a
+function lib_max src/unmanaged/lib.c:22: it uses the macro LIB_MAX from src/unmanaged/lib.h
+function maybe src/unmanaged/lib.c:24: there is an #if or the like around or in it
+struct both src/unmanaged/lib.h:11: it shares lines with typedef both
+typedef both src/unmanaged/lib.h:11: it shares lines with struct both
+function in_part src/unmanaged/part.h:1: it uses half, which nothing declares
+END
+
 refuse function nothing 'does not define it'
 refuse global hidden 'cannot be static'
 refuse global pair_a 'shares lines with global pair_b'
@@ -206,7 +219,8 @@ cp -r "$here/example/demo" "$p"
 printf 'int bad_before;\nint bad bad;\nint bad_after;\n' > "$u/bad.c"
 "$here/ccoup" promote "$p" > "$work/out" 2> "$work/err" || fail "list with a broken file"
 echo 'function say_hello src/unmanaged/hello.c:3' | diff - "$work/out" || fail "list with a broken file"
-echo '1 of 3 unmanaged declarations can be promoted' | diff - "$work/err" || fail "count with a broken file"
+echo '1 of 3 unmanaged declarations can be promoted
+src/unmanaged/bad.c cannot be parsed by itself (blocks 2)' | diff - "$work/err" || fail "count with a broken file"
 for name in bad_before bad_after; do
     "$here/ccoup" promote "$p" global $name > "$work/out" 2> "$work/err" && fail "$name promoted"
     [ ! -s "$work/out" ] || fail "output for $name"
@@ -227,11 +241,46 @@ cp -r "$here/example/demo" "$p"
 printf '#include "include/demo/struct_vec.h"\nint cw_f(struct vec *v) { return (int)v->len; }\n' > "$p/src/unmanaged/cw.c"
 (cd "$p" && "$here/ccoup" promote .) > "$work/out" 2> "$work/err" || fail "list from the project"
 echo 'function say_hello src/unmanaged/hello.c:3' | diff - "$work/out" || fail "list from the project"
-echo '1 of 2 unmanaged declarations can be promoted' | diff - "$work/err" || fail "count from the project"
+echo '1 of 2 unmanaged declarations can be promoted
+function cw_f src/unmanaged/cw.c:2: it uses vec, and Ccoup does not know what to include for that' |
+    diff - "$work/err" || fail "count from the project"
 (cd "$p" && "$here/ccoup" promote . function cw_f) > "$work/out" 2> "$work/err" && fail "cw_f promoted"
 [ ! -s "$work/out" ] || fail "output for cw_f"
 echo 'cannot promote function cw_f: it uses vec, and Ccoup does not know what to include for that' |
     diff - "$work/err" || fail "reason for cw_f"
+
+# What blocks the rest is told by cause, with how much waits for it.
+p=$work/blocked u=$p/src/unmanaged
+mkdir -p "$p/src/one" "$p/include/one" "$u"
+cat > "$u/chain.c" <<'END'
+static int state;
+static int one(void) { return state; }
+static int two(void) { return one(); }
+int three(void) { return two() + state; }
+
+static int odd(int n);
+static int even(int n) { return n ? odd(n - 1) : 1; }
+static int odd(int n) { return n ? even(n - 1) : 0; }
+int parity(int n) { return odd(n); }
+
+#define LIMIT 3
+int limited(void) { return LIMIT + three(); }
+int limited_too(void) { return limited(); }
+int free_one(void) { return 1; }
+int waits_for_free_one(void) { return free_one(); }
+static int alone;
+END
+"$here/ccoup" promote "$p" > "$work/out" 2> "$work/err" || fail "list of chain"
+echo 'function free_one src/unmanaged/chain.c:14' | diff - "$work/out" || fail "list of chain"
+diff - "$work/err" <<'END' || fail "what blocks the rest of chain"
+1 of 12 unmanaged declarations can be promoted
+global state src/unmanaged/chain.c:1: a managed global cannot be static (blocks 5)
+function even src/unmanaged/chain.c:7, function odd src/unmanaged/chain.c:8: they need each other (blocks 1)
+function limited src/unmanaged/chain.c:12: it uses the macro LIMIT from src/unmanaged/chain.c (blocks 1)
+global alone src/unmanaged/chain.c:16: a managed global cannot be static
+END
+
+p=$work/cwd
 for args in "$p function" "$p function half x" "$p half" ""; do
     "$here/ccoup" promote $args 2>/dev/null && fail "wrong usage accepted: $args"
 done
