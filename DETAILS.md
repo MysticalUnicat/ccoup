@@ -266,6 +266,8 @@ Some things cannot be moved, or not yet. Asking for one by name tells why, too:
 
 - unions, static globals, and what shares its lines with something else, like
   `int a, b;` or `typedef struct foo { ... } foo;`
+- static functions with a static variable: they go to a header, so each file that uses one would
+  get a variable of its own
 - what is between `#if` and `#endif`, is made by a macro, or uses a macro of the project
 - what uses something that only its own file has: promote that first
 - names that are defined more than once, or that a file with errors mentions

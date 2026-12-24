@@ -15,6 +15,7 @@
 #include "function_ccoup_can_promote.h"
 #include "function_ccoup_free_change_list.h"
 #include "function_ccoup_free_graph.h"
+#include "function_ccoup_is_unmanaged_decl.h"
 #include "function_ccoup_keep_old.h"
 #include "function_ccoup_load_graph.h"
 #include "function_ccoup_refuse.h"
@@ -27,11 +28,15 @@ static int ccoup_promote_next(const char *module, size_t *at, size_t *n_all, str
   struct ccoup_graph g = {.names = {.project = ccoup_project_path}};
   size_t n = 0;
   int is_done = 0, rc = ccoup_load_graph(&g, 0);
+  *n_all = 0;
+  for (size_t i = 0; i < g.n; i++) {
+    *n_all += (size_t)ccoup_is_unmanaged_decl(&g.v[i]);
+  }
   for (size_t i = 0; !rc && i < g.n; i++) {
     const struct ccoup_node *x = &g.v[i], *first;
     struct ccoup_change_list plan = {0};
     struct ccoup_buf why = {0};
-    if (x->ns >= 0 || !x->name || strcmp(x->type, "enumerator") == 0 || n++ < *at || is_done) {
+    if (is_done || !ccoup_is_unmanaged_decl(x) || n++ < *at) {
       continue;
     }
     if (ccoup_can_promote(&g, x, &why, &first)) {
@@ -57,7 +62,6 @@ static int ccoup_promote_next(const char *module, size_t *at, size_t *n_all, str
     ccoup_free_change_list(&plan);
     free(why.data);
   }
-  *n_all = n;
   ccoup_free_graph(&g);
   return rc ? rc : is_done;
 }

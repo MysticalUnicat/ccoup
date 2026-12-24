@@ -54,7 +54,8 @@ static int ccoup_find_cause(const struct ccoup_graph *g, struct ccoup_blocker *b
   for (size_t j = 0; !rc && j < g->n; j++) {
     *n_blocked += blocked[j] != 0;
   }
-  *n_blocked -= !rc && !is_file ? n_members : 0;
+  /* Of a file, only what stands for all of it is not counted. */
+  *n_blocked -= rc ? 0 : !is_file ? n_members : !x->name;
   free(blocked);
   free(members);
   return rc;

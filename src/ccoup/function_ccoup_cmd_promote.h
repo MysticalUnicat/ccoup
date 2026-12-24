@@ -13,6 +13,7 @@
 #include "function_ccoup_free_blockers.h"
 #include "function_ccoup_free_graph.h"
 #include "function_ccoup_free_strings.h"
+#include "function_ccoup_is_unmanaged_decl.h"
 #include "function_ccoup_list_modules.h"
 #include "function_ccoup_load_graph.h"
 #include "function_ccoup_print_causes.h"
@@ -54,7 +55,7 @@ static int ccoup_cmd_promote(const char *type, const char *name, const char *mod
   }
   for (size_t i = 0; !rc && i < g.n; i++) {
     const struct ccoup_node *x = &g.v[i];
-    if (x->ns >= 0 || !x->name || strcmp(x->type, "enumerator") == 0) {
+    if (!ccoup_is_unmanaged_decl(x)) {
       continue;
     }
     n_all++;

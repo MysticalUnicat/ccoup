@@ -310,6 +310,7 @@ global state src/unmanaged/chain.c:2: a managed global cannot be static (blocks 
 function even src/unmanaged/chain.c:8, function odd src/unmanaged/chain.c:9: they need each other (blocks 1)
 function limited src/unmanaged/chain.c:13: it uses the macro LIMIT from src/unmanaged/chain.c (blocks 1)
 global table src/unmanaged/table.c:2: that would break src/unmanaged/table.c: line 3: sizeof of incomplete type requested (blocks 1)
+src/unmanaged/bad.c cannot be parsed by itself
 global alone src/unmanaged/chain.c:15: a managed global cannot be static
 END
 rm "$u/bad.c"
@@ -354,8 +355,56 @@ if [ "$(id -u)" != 0 ]; then
     [ $status = 1 ] || fail "status $status for a file that cannot be written"
     echo 'new src/two/function_st.h' | grep -qxf - "$work/out" || fail "output before an error: $(cat "$work/out")"
     listed "all with an error"
-    grep -qx 'cannot promote function nw: Permission denied' "$work/err" || fail "error: $(cat "$work/err")"
+    printf 'cannot promote function nw: Permission denied\npromoted 1 of 15 unmanaged declarations\n' |
+        diff - "$work/err" || fail "messages for a file that cannot be written"
 fi
+
+# all <what>: promotes everything in $u, and compares standard error with standard input
+all() {
+    "$here/ccoup" promote "$p" --all > "$work/out" 2> "$work/err" || fail "$1: $(cat "$work/err")"
+    diff - "$work/err" || fail "$1"
+}
+small() { # small <name>: an empty project
+    p=$work/$1 u=$p/src/unmanaged
+    mkdir -p "$p/src/one" "$p/include/one" "$u"
+}
+
+# What comes before the thing it needs is promoted in another round.
+small rounds
+printf 'static int hid(void);\nint early(void) { return hid(); }\nstatic int hid(void) { return 1; }\n' > "$u/a.c"
+echo 'promoted 2 of 2 unmanaged declarations' | all "rounds"
+
+# A file that cannot be parsed is told once, with all that it mentions.
+small mentions
+printf 'int a1(void) { return 1; }\nint a2(void) { return 2; }\nint a3(void) { return a1(); }\nint a4(void) { return 4; }\n' > "$u/good.c"
+printf 'int b(void) { return a1() + a2(); }\nint bad bad;\n' > "$u/bad.c"
+printf 'int bad a2;\n' > "$u/worse.c"
+all "a file that mentions others" <<'END'
+promoted 1 of 5 unmanaged declarations
+src/unmanaged/bad.c cannot be parsed by itself (blocks 4)
+src/unmanaged/worse.c cannot be parsed by itself (blocks 1)
+END
+
+# Declarations in a circle are no cause if one of them has another reason.
+small circle
+printf '#define LIMIT 3\nstatic int q(int n);\nstatic int p(int n) { return q(n); }\nstatic int q(int n) { return n ? p(n - 1) : LIMIT; }\n' > "$u/a.c"
+all "a circle with another reason" <<'END'
+promoted 0 of 2 unmanaged declarations
+function q src/unmanaged/a.c:4: it uses the macro LIMIT from src/unmanaged/a.c (blocks 1)
+END
+
+# A static function is in a header, so every file that uses it would have a variable of its own.
+small counter
+cat > "$u/a.c" <<'END'
+static int next_id(void) { static int n; return ++n; }
+int a1(void) { return next_id(); }
+static int fine(void) { /* not static */ return "static"[0]; }
+int a2(void) { static int n; return ++n + fine(); }
+END
+all "a static variable" <<'END'
+promoted 2 of 4 unmanaged declarations
+function next_id src/unmanaged/a.c:2: it has a static variable, and each file that uses it would get its own (blocks 1)
+END
 
 p=$work/cwd
 for args in "$p function" "$p function half x" "$p half" ""; do
