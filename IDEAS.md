@@ -6,8 +6,8 @@ table.
 
 | Idea | From | State |
 |---|---|---|
-| Promote everything at once | kilo 1 | done in the branch `promote-all`, not merged yet |
-| Tell what blocks the rest | kilo 2 | done in the branch `promote-all`, not merged yet |
+| Promote everything at once | kilo 1 | done |
+| Tell what blocks the rest | kilo 2 | done |
 | Handle common C: `typedef struct`, static globals, constant macros | kilo 3 | open |
 | Write the size of arrays in the header | kilo 4 | open; `--all` now tells it as a cause |
 | `__attribute__`, the reason for `#define`, what is left of a file | kilo 5 | open |
