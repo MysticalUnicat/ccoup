@@ -37,7 +37,9 @@
  *                                      work out a file's #include lines
  *   ccoup promote <project-dir> [<type> <name> [<module>]] [-D...]
  *                                      make an unmanaged declaration managed, or
- *                                      list those that can be
+ *                                      list those that can be, and what blocks the rest
+ *   ccoup promote <project-dir> --all [<module>] [-D...]
+ *                                      make all managed that can be
  *
  * The options of these commands can be anywhere after their name. A project or file
  * whose name starts with "-" is given as "./<name>".
@@ -99,7 +101,7 @@ int main(int argc, char *argv[]) {
   int is_save = !is_new && argc > 1 && strcmp(argv[1], "save") == 0;
   int is_mount = !cmd && !is_promote && !is_query && !is_save;
   int n = is_mount ? 3 : 2, bad = argc < n; /* words, from here on without options */
-  int is_check = 0;
+  int is_check = 0, is_all = 0;
   struct ccoup_settings settings = {0};
   struct ccoup_buf setting_error = {0};
   ccoup_project_defines = calloc((size_t)argc + 1, sizeof *ccoup_project_defines);
@@ -111,6 +113,8 @@ int main(int argc, char *argv[]) {
       ccoup_project_defines[ccoup_n_project_defines++] = argv[i] + 2;
     } else if (is_save && strcmp(argv[i], "--check") == 0) {
       is_check = 1;
+    } else if (is_promote && strcmp(argv[i], "--all") == 0) {
+      is_all = 1;
     } else if (!is_mount && argv[i][0] == '-') {
       int is_setting =
         is_query && strncmp(argv[i], "--", 2) == 0 && strcspn(argv[i] + 2, "=") > 0 && strchr(argv[i], '=');
@@ -123,12 +127,13 @@ int main(int argc, char *argv[]) {
     }
   }
   int is_src = is_query && n > 3 && strcmp(argv[3], "src") == 0;
-  int has_name = is_promote && n > 3;
+  int has_name = is_promote && !is_all && n > 3;
   int has_file = is_save && n > 3;
-  int has_module = has_name && n > 5;
+  int has_module = is_promote && n > (is_all ? 3 : 5);
   if (!is_mount) {
     bad |= n != (is_query     ? (is_src ? 4 : 5)
                  : is_save    ? (has_file ? 4 : 3)
+                 : is_all     ? (has_module ? 4 : 3)
                  : is_promote ? (has_module ? 6
                                  : has_name ? 5
                                             : 3)
@@ -152,10 +157,11 @@ int main(int argc, char *argv[]) {
             "       %s save <project-dir> [<file>] [--check] [-D<name>[=<value>]...]\n"
             "       %s promote <project-dir> [<type> <name> [<module>]] "
             "[-D<name>[=<value>]...]\n"
+            "       %s promote <project-dir> --all [<module>] [-D<name>[=<value>]...]\n"
             "The options of a command can be anywhere after its name. The settings of query are\n"
             "targets, users, uses and detail, and their levels full, signature or marker. With\n"
             "--check, save only prints what it would do.\n",
-            argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+            argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
     return 2;
   }
   if (is_query) {
@@ -176,7 +182,8 @@ int main(int argc, char *argv[]) {
       return 1;
     }
     ccoup_open_db(CCOUP_DB_SHARE);
-    return ccoup_cmd_promote(has_name ? argv[3] : NULL, has_name ? argv[4] : NULL, has_module ? argv[5] : NULL);
+    return ccoup_cmd_promote(has_name ? argv[3] : NULL, has_name ? argv[4] : NULL, has_module ? argv[n - 1] : NULL,
+                             is_all);
   }
   if (is_new && ccoup_new_project(argv[1], argv[2]) != 0) {
     return 1;

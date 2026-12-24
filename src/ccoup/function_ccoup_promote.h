@@ -16,8 +16,7 @@
 #include "function_ccoup_can_promote.h"
 #include "function_ccoup_find_unmanaged.h"
 #include "function_ccoup_free_change_list.h"
-#include "function_ccoup_plan_promotion.h"
-#include "function_ccoup_try_changes.h"
+#include "function_ccoup_try_promotion.h"
 /* Make an unmanaged declaration a managed one, and print the files that changed. */
 static int ccoup_promote(struct ccoup_graph *g, const char *type, const char *name, const char *module) {
   struct ccoup_change_list plan = {0};
@@ -30,10 +29,7 @@ static int ccoup_promote(struct ccoup_graph *g, const char *type, const char *na
     rc = g->rc ? g->rc : -EINVAL;
   }
   if (!rc) {
-    rc = ccoup_plan_promotion(x, module, &plan, &why);
-  }
-  if (!rc) {
-    rc = ccoup_try_changes(&plan, name, &why);
+    rc = ccoup_try_promotion(x, module, &plan, &why);
   }
   if (!rc) {
     rc = ccoup_buf_str(&report, "");

@@ -280,6 +280,83 @@ function limited src/unmanaged/chain.c:12: it uses the macro LIMIT from src/unma
 global alone src/unmanaged/chain.c:16: a managed global cannot be static
 END
 
+# Everything at once. The rest is told with why, also what only the trial run refuses, and
+# that keeps nothing else from moving.
+cat > "$u/table.c" <<'END'
+int table[] = {1, 2};
+int table_size(void) { return sizeof table / sizeof *table; }
+/* After it. */
+int last_one(void) { return waits_for_free_one(); }
+int waits_for_free_one(void);
+END
+echo 'int bad bad;' > "$u/bad.c"
+cat > "$u/gone.h" <<'END'
+#pragma once
+struct late { int n; };
+END
+cp "$here/example/demo/Makefile" "$p/Makefile"
+printf 'int main(void) { return 0; }\n' > "$u/main.c"
+keep
+"$here/ccoup" promote "$p" --all > "$work/out" 2> "$work/err" || fail "all: $(cat "$work/err")"
+listed "all"
+[ "$(sort "$work/out" | uniq -d)" = '' ] || fail "a file twice"
+for f in src/one/function_free_one.c include/one/function_waits_for_free_one.h src/one/function_last_one.c \
+    src/one/function_main.c include/one/struct_late.h; do
+    grep -qx "new $f" "$work/out" || fail "all: no $f in $(cat "$work/out")"
+done
+diff - "$work/err" <<'END' || fail "what is left after all"
+promoted 5 of 17 unmanaged declarations
+global state src/unmanaged/chain.c:2: a managed global cannot be static (blocks 5)
+function even src/unmanaged/chain.c:8, function odd src/unmanaged/chain.c:9: they need each other (blocks 1)
+function limited src/unmanaged/chain.c:13: it uses the macro LIMIT from src/unmanaged/chain.c (blocks 1)
+global table src/unmanaged/table.c:2: that would break src/unmanaged/table.c: line 3: sizeof of incomplete type requested (blocks 1)
+global alone src/unmanaged/chain.c:15: a managed global cannot be static
+END
+rm "$u/bad.c"
+make -s -C "$p" CFLAGS='-w -Werror=implicit-function-declaration' 2> "$work/cc" >&2 || fail "build after all: $(cat "$work/cc")"
+
+# There is nothing more to do then.
+before=$(sum)
+"$here/ccoup" promote "$p" --all one > "$work/out" 2> "$work/err" || fail "all again"
+[ ! -s "$work/out" ] && [ "$before" = "$(sum)" ] || fail "changes by all again: $(cat "$work/out")"
+grep -qx 'promoted 0 of 12 unmanaged declarations' "$work/err" || fail "count of all again: $(cat "$work/err")"
+
+# It has to be known where to.
+mkdir "$p/src/two"
+echo 'int more(void) { return 2; }' > "$u/more.c"
+before=$(sum)
+for m in '' three unmanaged; do
+    want="no module $m"
+    [ -n "$m" ] || want='say which module'
+    status=0
+    "$here/ccoup" promote "$p" --all $m > "$work/out" 2> "$work/err" || status=$?
+    [ $status = 1 ] && [ ! -s "$work/out" ] && [ "$before" = "$(sum)" ] || fail "all to module '$m'"
+    grep -q "$want" "$work/err" ||
+        fail "message for module '$m': $(cat "$work/err")"
+done
+"$here/ccoup" promote --all "$p" two > /dev/null 2>&1 || fail "all to a module"
+[ -f "$p/src/two/function_more.c" ] || fail "all to another module"
+for args in "$p --all function half" "$p function half --all" "$p one two --all"; do
+    status=0
+    "$here/ccoup" promote $args > /dev/null 2>&1 || status=$?
+    [ $status = 2 ] || fail "wrong usage of --all: $args"
+done
+"$here/ccoup" query "$p" src --all 2> /dev/null && fail "query --all"
+
+# If a file cannot be written, it stops there. What was done before is told.
+printf 'static int st(void) { return 1; }\nint nw(void) { return st(); }\nint nw2(void) { return 1; }\n' > "$u/nw.c"
+if [ "$(id -u)" != 0 ]; then
+    keep
+    chmod a-w "$p/include/two"
+    status=0
+    "$here/ccoup" promote "$p" --all two > "$work/out" 2> "$work/err" || status=$?
+    chmod u+w "$p/include/two"
+    [ $status = 1 ] || fail "status $status for a file that cannot be written"
+    echo 'new src/two/function_st.h' | grep -qxf - "$work/out" || fail "output before an error: $(cat "$work/out")"
+    listed "all with an error"
+    grep -qx 'cannot promote function nw: Permission denied' "$work/err" || fail "error: $(cat "$work/err")"
+fi
+
 p=$work/cwd
 for args in "$p function" "$p function half x" "$p half" ""; do
     "$here/ccoup" promote $args 2>/dev/null && fail "wrong usage accepted: $args"
