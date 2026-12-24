@@ -71,6 +71,8 @@ int ccoup_parse_file(const char *project, const char *file, const struct ccoup_p
       .include_dirs_num = 2,
       .deplist = options->dep,
       .deplist_user_data = options->arg,
+      .file_text = options->file_text,
+      .file_text_user_data = options->arg,
       .declaration = options->decl ? ccoup_on_declaration : NULL,
       .declaration_user_data = &r,
       .reference = options->ref || options->free_name ? ccoup_on_reference : NULL,

@@ -32,7 +32,8 @@ void late(void) { two(); }' > "$p/src/unmanaged/late.c"
 for i in 1 2; do
     for a in 'depends_on vec_push' 'with_dep vec_push' 'related_to two' 'prefix vec' 'module demo' src; do
         q $a
-        head -n 1 "$work/out" | grep -q '^// ccoup view 00000000: .*not mounted' || fail "first line of $a"
+        head -n 1 "$work/out" | grep -Eq '^// ccoup view [0-9a-f]{8}: .*\), not mounted [0-9a-f]{8}$' || fail "first line of $a"
+        head -n 1 "$work/out" | grep -q 'view 00000000' && fail "no id for $a"
         n=$(echo "$a" | tr ' ' _)
         if [ $i = 1 ]; then mv "$work/out" "$work/$n"; else cmp "$work/out" "$work/$n" || fail "$a from the cache"; fi
     done
@@ -83,7 +84,7 @@ grep -q 'void extra' "$work/out" || fail "options of the mount"
 head -n 1 "$work/out" | grep -q 'not mounted' && fail "mount not found"
 ls -A "$m" | grep -q ccoup-cache && fail "cache is listed"
 [ -e "$m/.ccoup-cache.db" ] && fail "cache can be seen"
-[ "$(ls -A "$m/query" | tr '\n' ' ')" = 'depends_on failed module prefix related_to src.c with_dep ' ] || fail "ls query"
+[ "$(ls -A "$m/query" | tr '\n' ' ')" = 'depends_on failed module prefix related_to saved src.c with_dep ' ] || fail "ls query"
 
 # What it printed can be saved, and it finds the mount from any path.
 sed 's/vec_pushes++/vec_pushes += 1/' "$work/out" > "$m/query/depends_on/vec_push.c" || fail "save"

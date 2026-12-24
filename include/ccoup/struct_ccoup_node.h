@@ -10,5 +10,7 @@ struct ccoup_node {
   int first, last;   /* lines, if unmanaged */
   int is_static;     /* if unmanaged */
   int is_target;     /* what the query is about */
+  int is_use;        /* used by a target in another block */
+  int is_user;       /* uses a target in another block */
   int is_picked;     /* to be shown */
 };

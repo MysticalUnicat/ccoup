@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "ccoup/global_ccoup_project_path.h"
+#include "ccoup/global_ccoup_root_fd.h"
 #include "ccoup/struct_ccoup_buf.h"
 #include "ccoup/struct_ccoup_change_list.h"
 #include "ccoup/struct_ccoup_graph.h"
@@ -48,7 +49,7 @@ static int ccoup_promote(struct ccoup_graph *g, const char *type, const char *na
     is_old[i] = ccoup_file_present(ccoup_project_path, NULL, plan.v[i].path);
   }
   if (!rc) {
-    rc = ccoup_apply_changes(&plan);
+    rc = ccoup_apply_changes(ccoup_root_fd, &plan);
   }
   for (size_t i = 0; !rc && i < plan.n; i++) {
     if (plan.v[i].text || is_old[i]) {

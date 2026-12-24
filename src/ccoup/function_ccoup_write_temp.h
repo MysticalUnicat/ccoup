@@ -9,21 +9,20 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
-#include "ccoup/global_ccoup_root_fd.h"
-/* Write a file's new text next to it, with the same permissions. */
-static int ccoup_write_temp(const char *temp, const char *path, const char *text) {
+/* Write a file's new text next to it, with the same permissions. The paths start at dir_fd. */
+static int ccoup_write_temp(int dir_fd, const char *temp, const char *path, const char *text) {
   char dir[PATH_MAX];
   struct stat st;
-  mode_t mode = fstatat(ccoup_root_fd, path, &st, 0) == 0 ? st.st_mode & 07777 : 0644;
+  mode_t mode = fstatat(dir_fd, path, &st, 0) == 0 ? st.st_mode & 07777 : 0644;
   snprintf(dir, sizeof dir, "%s", path);
   for (char *s = strchr(dir, '/'); s; s = strchr(s + 1, '/')) {
     *s = '\0';
-    if (mkdirat(ccoup_root_fd, dir, 0777) != 0 && errno != EEXIST) {
+    if (mkdirat(dir_fd, dir, 0777) != 0 && errno != EEXIST) {
       return -errno;
     }
     *s = '/';
   }
-  int fd = openat(ccoup_root_fd, temp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, mode);
+  int fd = openat(dir_fd, temp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, mode);
   if (fd < 0) {
     return -errno;
   }

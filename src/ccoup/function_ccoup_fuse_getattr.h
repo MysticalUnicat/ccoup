@@ -15,23 +15,27 @@
 #include "ccoup/global_ccoup_query_lock.h"
 #include "ccoup/global_ccoup_root_fd.h"
 #include "ccoup/struct_ccoup_buf.h"
+#include "ccoup/struct_ccoup_settings.h"
 #include "ccoup/struct_ccoup_view.h"
 #include "ccoup/struct_ccoup_view_handle.h"
 #include "function_ccoup_find_view.h"
 #include "function_ccoup_free_view.h"
 #include "function_ccoup_handle_of.h"
+#include "function_ccoup_is_own_request.h"
 #include "function_ccoup_is_virtual.h"
 #include "function_ccoup_new_view.h"
 #include "function_ccoup_read_failed.h"
+#include "function_ccoup_read_saved.h"
 #include "function_ccoup_rel.h"
 #include "function_ccoup_virtual_kind.h"
 static int ccoup_fuse_getattr(const char *path, struct stat *st, struct fuse_file_info *fi) {
   char name[NAME_MAX + 1];
+  struct ccoup_settings settings;
   const struct ccoup_view_handle *h = fi ? ccoup_handle_of(fi) : NULL;
   if (h && h->fd >= 0) {
     return fstat(h->fd, st) ? -errno : 0;
   }
-  enum ccoup_vkind kind = ccoup_virtual_kind(path, name, sizeof name);
+  enum ccoup_vkind kind = ccoup_virtual_kind(path, name, sizeof name, &settings);
   if (kind == CCOUP_V_NONE) {
     if (ccoup_is_virtual(path)) {
       return -ENOENT;
@@ -41,18 +45,21 @@ static int ccoup_fuse_getattr(const char *path, struct stat *st, struct fuse_fil
   memset(st, 0, sizeof *st);
   st->st_uid = getuid();
   st->st_gid = getgid();
-  if (kind == CCOUP_V_VIEW || kind == CCOUP_V_FAILED_FILE) {
+  if (kind == CCOUP_V_VIEW || kind == CCOUP_V_FAILED_FILE || kind == CCOUP_V_SAVED_FILE) {
+    if (ccoup_is_own_request()) {
+      return -EDEADLK;
+    }
     int rc = 0;
     struct ccoup_buf b = {0};
     st->st_nlink = 1;
     st->st_mode = S_IFREG | (kind == CCOUP_V_VIEW ? 0644 : 0444);
-    if (kind == CCOUP_V_FAILED_FILE) {
-      rc = ccoup_read_failed(name, &b, 0);
+    if (kind != CCOUP_V_VIEW) {
+      rc = kind == CCOUP_V_FAILED_FILE ? ccoup_read_failed(name, &b, 0) : ccoup_read_saved(name, &b);
       st->st_size = (off_t)b.len;
       free(b.data);
     } else {
       pthread_mutex_lock(&ccoup_query_lock);
-      struct ccoup_view *v = ccoup_new_view(name, "00000000", &rc);
+      struct ccoup_view *v = ccoup_new_view(name, &settings, "00000000", &rc);
       if (v) {
         st->st_size = (off_t)v->text.len;
         st->st_mtim = st->st_ctim = st->st_atim = v->mtime;
@@ -72,10 +79,13 @@ static int ccoup_fuse_getattr(const char *path, struct stat *st, struct fuse_fil
   }
   st->st_mode = S_IFDIR | 0555;
   st->st_nlink = 2;
-  if (kind == CCOUP_V_FAILED_VIEW) {
+  if (kind == CCOUP_V_FAILED_VIEW || kind == CCOUP_V_SAVED_VIEW) {
+    if (ccoup_is_own_request()) {
+      return -EDEADLK;
+    }
     pthread_mutex_lock(&ccoup_query_lock);
     struct ccoup_view *v = ccoup_find_view(name);
-    int found = v && v->failed;
+    int found = v && (kind == CCOUP_V_FAILED_VIEW ? v->failed : v->report);
     pthread_mutex_unlock(&ccoup_query_lock);
     return found ? 0 : -ENOENT;
   }

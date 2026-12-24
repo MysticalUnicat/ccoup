@@ -29,6 +29,7 @@ test: ccoup
 	sh tests/run.sh
 	sh tests/write.sh
 	sh tests/query.sh
+	sh tests/save.sh
 	sh tests/cache.sh
 	sh tests/new.sh
 	sh tests/modules.sh
@@ -41,6 +42,10 @@ test: ccoup
 	sh tests/includes.sh
 	sh tests/system.sh
 	sh tests/self.sh
+	sh tests/plain.sh
+	sh tests/kak.sh
+	sh tests/levels.sh
+	sh tests/levels_save.sh
 
 clean:
 	rm -rf build ccoup

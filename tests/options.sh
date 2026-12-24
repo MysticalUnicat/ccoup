@@ -58,7 +58,7 @@ anywhere() { # anywhere <text in the output> <command> <word>...
         at=$((at + 1))
     done
 }
-named() { sed "s,$here,,g; s,$work,,g" "$work/err" | grep -q users || fail "$*: users is not named"; }
+named() { sed "s,$here,,g; s,$work,,g" "$work/err" | grep -q colour || fail "$*: colour is not named"; }
 refused() { # refused <command line>...: status 2, and nothing else
     [ $status -eq 2 ] || fail "$*: status $status"
     [ ! -s "$work/out" ] || fail "$*: there is output"
@@ -92,6 +92,11 @@ run promote "$p" global level
 anywhere 'changed src/unmanaged/level.c' promote "$p" global level
 anywhere 'changed src/unmanaged/level.c' promote "$p" global level demo
 [ -f "$p/src/demo/global_level.c" ] || fail "level is not in demo"
+run query "$p" prefix extra -DEXTRA=3
+sed 's/return 1/return 2/' "$work/out" > "$work/extra.c"
+run save "$p" "$work/extra.c"
+[ $status -eq 1 ] || fail "extra saved without the option"
+anywhere 'changed src/unmanaged/level.c' save "$p" "$work/extra.c"
 
 # Several, in different places.
 run query -DOTHER "$p" prefix -DEXTRA=3 extra -DLAST
@@ -108,30 +113,36 @@ unknown() { # unknown <option> <command> <word>...
         at=$((at + 1))
     done
 }
-for o in --users=full --users -x -D -; do
-    unknown $o query "$p" depends_on vec_push
-    unknown $o query "$p" src
+for o in --users=full --colour=full --users -x -D -; do
+    case $o in
+    --users=full) ;; # a setting of query
+    *) unknown $o query "$p" depends_on vec_push
+       unknown $o query "$p" src ;;
+    esac
     unknown $o decls "$p" src/unmanaged/hello.c
     unknown $o deps "$p" src/unmanaged/hello.c
     unknown $o includes "$p" src/demo/function_main.c
     unknown $o promote "$p"
+    unknown $o save "$p"
+    unknown $o save "$p" "$work/extra.c"
     unknown $o promote "$p" function say_hello
     unknown $o promote "$p" function say_hello demo
 done
 for words in 'depends_on vec_push' src; do # a setting is named
     for at in 0 1 2 3; do
-        run_at $at --users=full query "$p" $words
+        run_at $at --colour=full query "$p" $words
         refused "$line"
         named "$line"
     done
 done
-run query "$p" -DEXTRA --users=full depends_on vec_push
+run query "$p" -DEXTRA --colour=full depends_on vec_push
 refused "a setting after -D"; named "a setting after -D"
 
 # Too few or too many words; options do not count.
 for words in query "query $p" "query $p depends_on" "query $p depends_on vec_push x" "query $p src x" \
     decls "decls $p" "decls $p src/unmanaged/hello.c x" deps "deps $p" "deps $p src/unmanaged/hello.c x" \
     includes "includes $p" "includes $p src/demo/function_main.c x" \
+    save "save $p $work/extra.c x" "save $p $work/missing.c" \
     promote "promote $p function" "promote $p function say_hello demo x"; do
     run $words; refused "$words"
     run $words -DEXTRA; refused "$words -DEXTRA"

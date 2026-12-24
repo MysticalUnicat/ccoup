@@ -110,4 +110,10 @@ check "$p" sys.c "function puts <stdio.h>
 macro PATH_MAX <linux/limits.h>
 macro SIZE <command-line>" -DSIZE=4
 "$here/ccoup" deps "$p" sys.c SIZE > /dev/null 2>&1 && fail "bad option accepted"
+
+# Headers are also looked for in the current directory.
+cp -r "$here/example/demo" "$work/cwd"
+printf '#include "include/demo/struct_vec.h"\nint cw_f(struct vec *v) { return (int)v->len; }\n' > "$work/cwd/src/unmanaged/cw.c"
+cd "$work/cwd"
+check . src/unmanaged/cw.c "struct vec include/demo/struct_vec.h"
 echo "deps: all tests passed"

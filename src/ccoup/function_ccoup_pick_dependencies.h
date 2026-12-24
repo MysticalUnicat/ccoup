@@ -4,8 +4,10 @@
 #include <stddef.h>
 #include "ccoup/struct_ccoup_entry.h"
 #include "ccoup/struct_ccoup_graph.h"
+#include "ccoup/struct_ccoup_node.h"
 #include "function_ccoup_cached_uses.h"
 #include "function_ccoup_find_use.h"
+#include "function_ccoup_is_same_block.h"
 #include "function_ccoup_is_use_in.h"
 /* Pick what the targets use. */
 static void ccoup_pick_dependencies(struct ccoup_graph *g) {
@@ -23,7 +25,9 @@ static void ccoup_pick_dependencies(struct ccoup_graph *g) {
       }
       ccoup_find_use(g, &e->uses[j], g->v[i].path);
       for (size_t k = 0; k < g->n_hits; k++) {
-        g->v[g->hits[k]].is_picked = 1;
+        struct ccoup_node *x = &g->v[g->hits[k]];
+        x->is_picked = 1;
+        x->is_use |= !ccoup_is_same_block(x, &g->v[i]);
       }
     }
   }

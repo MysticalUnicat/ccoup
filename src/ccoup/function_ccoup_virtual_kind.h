@@ -6,12 +6,19 @@
 #include <string.h>
 #include "ccoup/enum_ccoup_vkind.h"
 #include "ccoup/global_ccoup_query_types.h"
+#include "ccoup/struct_ccoup_settings.h"
 #include "function_ccoup_is_module.h"
+#include "function_ccoup_read_setting.h"
 #include "function_ccoup_skip_dir.h"
 /* For CCOUP_V_VIEW, copies the query into rest, as in struct ccoup_view; for the ones
- * under /query/failed, what follows that. */
-static enum ccoup_vkind ccoup_virtual_kind(const char *path, char *rest, size_t size) {
+ * under /query/failed and /query/saved, what follows that. settings, if not NULL, gets
+ * those of the directories in /query that the path is in. */
+static enum ccoup_vkind ccoup_virtual_kind(const char *path, char *rest, size_t size, struct ccoup_settings *settings) {
   const char *s;
+  struct ccoup_settings got = {0};
+  if (settings) {
+    *settings = got;
+  }
   if (strcmp(path, "/src.c") == 0 || strcmp(path, "/query/src.c") == 0) {
     snprintf(rest, size, "src");
     return CCOUP_V_VIEW;
@@ -41,15 +48,47 @@ static enum ccoup_vkind ccoup_virtual_kind(const char *path, char *rest, size_t 
   if (strcmp(path, "/query/failed") == 0) {
     return CCOUP_V_FAILED;
   }
-  if ((s = ccoup_skip_dir(path, "/query/failed"))) {
+  if (strcmp(path, "/query/saved") == 0) {
+    return CCOUP_V_SAVED;
+  }
+  int is_failed = (s = ccoup_skip_dir(path, "/query/failed")) != NULL;
+  if (is_failed || (s = ccoup_skip_dir(path, "/query/saved"))) {
     if (strlen(s) >= size) {
       return CCOUP_V_NONE;
     }
     snprintf(rest, size, "%s", s);
-    return strchr(s, '/') ? CCOUP_V_FAILED_FILE : CCOUP_V_FAILED_VIEW;
+    if (strchr(s, '/')) {
+      return is_failed ? CCOUP_V_FAILED_FILE : CCOUP_V_SAVED_FILE;
+    }
+    return is_failed ? CCOUP_V_FAILED_VIEW : CCOUP_V_SAVED_VIEW;
   }
   if (!(s = ccoup_skip_dir(path, "/query"))) {
     return CCOUP_V_NONE;
+  }
+  /* Settings are directories that come first. What is below them is as in /query, but for
+   * failed and saved. */
+  if (memchr(s, '=', strcspn(s, "/"))) {
+    char plain[PATH_MAX];
+    for (size_t n; memchr(s, '=', n = strcspn(s, "/")); s += n + 1) {
+      if (ccoup_read_setting(&got, s, n, NULL)) {
+        return CCOUP_V_NONE;
+      }
+      if (!s[n]) {
+        if (settings) {
+          *settings = got;
+        }
+        return CCOUP_V_SETTINGS;
+      }
+    }
+    snprintf(plain, sizeof plain, "/query/%s", s);
+    enum ccoup_vkind kind = ccoup_virtual_kind(plain, rest, size, NULL);
+    if (kind != CCOUP_V_VIEW && kind != CCOUP_V_QUERY_TYPE && kind != CCOUP_V_MODULES) {
+      return CCOUP_V_NONE;
+    }
+    if (settings) {
+      *settings = got;
+    }
+    return kind;
   }
   for (const char *const *t = ccoup_query_types; *t; t++) {
     if (strcmp(s, *t) == 0) {

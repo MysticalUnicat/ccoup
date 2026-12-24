@@ -33,7 +33,7 @@ static int ccoup_read_failed(const char *name, struct ccoup_buf *out, int keep) 
       text = v->failed;
     } else if (strcmp(file, "current.c") == 0 && *v->query) {
       ccoup_new_view_id(new_id);
-      struct ccoup_view *now = ccoup_new_view(v->query, new_id, &rc);
+      struct ccoup_view *now = ccoup_new_view(v->query, &v->settings, new_id, &rc);
       if (now) {
         rc = ccoup_buf_str(out, now->text.data);
         if (keep) {
