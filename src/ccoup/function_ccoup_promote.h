@@ -1,7 +1,6 @@
 // ccoup
 #pragma once
 #include <errno.h>
-#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,31 +14,22 @@
 #include "function_ccoup_buf_printf.h"
 #include "function_ccoup_buf_str.h"
 #include "function_ccoup_can_promote.h"
+#include "function_ccoup_find_unmanaged.h"
 #include "function_ccoup_free_change_list.h"
-#include "function_ccoup_plan_promotion.h"
-#include "function_ccoup_try_changes.h"
+#include "function_ccoup_try_promotion.h"
 /* Make an unmanaged declaration a managed one, and print the files that changed. */
 static int ccoup_promote(struct ccoup_graph *g, const char *type, const char *name, const char *module) {
   struct ccoup_change_list plan = {0};
   struct ccoup_buf why = {0}, report = {0};
-  const struct ccoup_node *x = NULL;
-  for (size_t i = 0; i < g->n && !x; i++) {
-    if (g->v[i].ns < 0 && g->v[i].name && !strcmp(g->v[i].name, name) && !strcmp(g->v[i].type, type) &&
-        strcmp(type, "enumerator") != 0) {
-      x = &g->v[i];
-    }
-  }
+  const struct ccoup_node *x = ccoup_find_unmanaged(g, type, name), *first;
   int rc = x ? 0 : -EINVAL;
   if (!x) {
     ccoup_buf_printf(&why, "src/unmanaged/ does not define it");
-  } else if (!ccoup_can_promote(g, x, &why)) {
+  } else if (!ccoup_can_promote(g, x, &why, &first)) {
     rc = g->rc ? g->rc : -EINVAL;
   }
   if (!rc) {
-    rc = ccoup_plan_promotion(x, module, &plan, &why);
-  }
-  if (!rc) {
-    rc = ccoup_try_changes(&plan, name, &why);
+    rc = ccoup_try_promotion(x, module, &plan, &why);
   }
   if (!rc) {
     rc = ccoup_buf_str(&report, "");
